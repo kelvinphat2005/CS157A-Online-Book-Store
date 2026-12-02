@@ -5,7 +5,35 @@
   <p class="eyebrow">BEHIND THE BOOKSHELVES</p>
   <div class="page-title-row"><h1>Staff workspace</h1><span class="pill">Admin account</span></div>
   <p class="page-intro">Welcome back, {{ session.get('name') }}.</p>
+<<<<<<< HEAD
   <p class="book-purchase-prompt"><a class="button" href="{{ url_for('orders.manage') }}">Manage customer orders <span aria-hidden="true">&#8594;</span></a></p>
   <div class="workspace-card"><span class="empty-icon" aria-hidden="true">✦</span><div><h2>A place for the team.</h2><p>You're signed in to your staff account. Review customer orders using the order management link above. Additional catalog tools will appear here as the team develops them.</p><a class="text-link" href="{{ url_for('index') }}">Visit the bookstore <span aria-hidden="true">→</span></a></div></div>
+=======
+  <h2>Inventory</h2>
+  <table class="inventory-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Title</th>
+        <th>Author</th>
+        <th>Price</th>
+        <th>Stock</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for book in books %}
+      <tr>
+        <td>{{ book.book_id }}</td>
+        <td>{{ book.title }}</td>
+        <td>{{ book.author }}</td>
+        <td>${{ book.price }}</td>
+        <td>{{ book.stock }}</td>
+        <td>{% if book.is_active %}Active{% else %}Inactive{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+>>>>>>> b211a7c323e888d259fbbb88e80eac97a88248d2
 </section>
 {% endblock %}
