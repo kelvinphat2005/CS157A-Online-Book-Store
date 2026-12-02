@@ -22,9 +22,11 @@
 
   <section class="reviews" aria-labelledby="reviews-heading">
     <h2 id="reviews-heading">Reader reviews</h2>
-    {% if reviews %}
+    {% include "reviews/_form.html" %}
+    {% set other_reviews = reviews | reject("sameas", my_review) | list %}
+    {% if other_reviews %}
     <ul class="review-list">
-      {% for review in reviews %}
+      {% for review in other_reviews %}
       <li class="review">
         <div class="review-head">
           <span class="rating" aria-label="{{ review.rating }} out of 5 stars"><span class="rating-star" aria-hidden="true">{{ "★" * review.rating }}</span><span class="rating-empty" aria-hidden="true">{{ "★" * (5 - review.rating) }}</span></span>
@@ -35,7 +37,7 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p class="page-intro">No one has reviewed this book yet.</p>
+    <p class="page-intro">{{ "No other reviews yet." if my_review else "No one has reviewed this book yet." }}</p>
     {% endif %}
   </section>
   {% endif %}
