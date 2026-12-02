@@ -1,5 +1,5 @@
 """Public book catalog: browse, search, sort, and view one book with its reviews."""
-from flask import Blueprint, abort, current_app, render_template, request
+from flask import Blueprint, abort, current_app, render_template, request, session
 from mysql.connector import Error
 
 from ..db import get_db
@@ -88,7 +88,7 @@ def detail(book_id):
             abort(404)
         reviews = _fetch_all(
             """
-            SELECT r.rating, r.review_text, m.name AS reviewer
+            SELECT r.member_id, r.rating, r.review_text, m.name AS reviewer
             FROM Reviews r
             JOIN Members m ON m.member_id = r.member_id
             WHERE r.book_id = %s
@@ -96,8 +96,15 @@ def detail(book_id):
             """,
             (book_id,),
         )
+        # The signed-in member's own review goes in the review box at the top.
+        my_review = next(
+            (r for r in reviews if r["member_id"] == session.get("member_id")), None
+        )
     except Error:
         current_app.logger.exception("Could not load book %s", book_id)
         return render_template("books/detail.html", book=None, reviews=[], unavailable=True), 503
 
-    return render_template("books/detail.html", book=found[0], reviews=reviews, unavailable=False)
+    return render_template(
+        "books/detail.html", book=found[0], reviews=reviews, my_review=my_review,
+        unavailable=False,
+    )

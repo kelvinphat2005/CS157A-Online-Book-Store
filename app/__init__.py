@@ -10,11 +10,12 @@ def create_app(test_config=None):
     app.teardown_appcontext(db.close_db)
     security.init_app(app)
 
-    from .routes import auth, books, orders, staff
+    from .routes import auth, books, orders, reviews, staff
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(books.bp)
     app.register_blueprint(orders.bp)
+    app.register_blueprint(reviews.bp)
     app.register_blueprint(staff.bp)
 
     @app.route("/")

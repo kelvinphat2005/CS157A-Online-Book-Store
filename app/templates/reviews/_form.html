@@ -1,0 +1,42 @@
+<div class="review-compose">
+  {% if not session.get("member_id") %}
+  <p class="review-signin">
+    <a class="text-link" href="{{ url_for('auth.login', next=url_for('books.detail', book_id=book.book_id)) }}">Sign in</a>
+    to write a review.
+  </p>
+
+  {% elif my_review %}
+  <div class="review review-mine">
+    <div class="review-head">
+      <span class="rating" aria-label="{{ my_review.rating }} out of 5 stars"><span class="rating-star" aria-hidden="true">{{ "★" * my_review.rating }}</span><span class="rating-empty" aria-hidden="true">{{ "★" * (5 - my_review.rating) }}</span></span>
+      <span class="review-author">Your review</span>
+      <form class="review-delete" method="post" action="{{ url_for('reviews.delete', book_id=book.book_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="button button-small button-outline">Delete</button>
+      </form>
+    </div>
+    <p>{{ my_review.review_text }}</p>
+  </div>
+
+  {% else %}
+  <form class="review review-form" method="post" action="{{ url_for('reviews.create', book_id=book.book_id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <fieldset class="star-picker">
+      <legend>Your rating</legend>
+      <div class="star-picker-stars">
+        {% for n in range(5, 0, -1) %}
+        <input type="radio" id="rating-{{ n }}" name="rating" value="{{ n }}" required>
+        <label for="rating-{{ n }}" title="{{ n }} star{{ 's' if n > 1 }}"><span aria-hidden="true">★</span><span class="visually-hidden">{{ n }} star{{ 's' if n > 1 }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="form-field">
+      <label for="review_text">Your review</label>
+      <textarea id="review_text" name="review_text" rows="4" maxlength="2000" required
+        placeholder="What did you think of this book?"></textarea>
+      <p class="field-hint">Up to 2000 characters.</p>
+    </div>
+    <button type="submit" class="button button-small">Post review</button>
+  </form>
+  {% endif %}
+</div>
