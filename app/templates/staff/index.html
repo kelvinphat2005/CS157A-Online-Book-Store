@@ -5,6 +5,7 @@
   <p class="eyebrow">BEHIND THE BOOKSHELVES</p>
   <div class="page-title-row"><h1>Staff workspace</h1><span class="pill">Admin account</span></div>
   <p class="page-intro">Welcome back, {{ session.get('name') }}.</p>
-  <div class="workspace-card"><span class="empty-icon" aria-hidden="true">✦</span><div><h2>A place for the team.</h2><p>You're signed in to your staff account. Catalog and order management tools will be available here soon.</p><a class="text-link" href="{{ url_for('index') }}">Visit the bookstore <span aria-hidden="true">→</span></a></div></div>
+  <p class="book-purchase-prompt"><a class="button" href="{{ url_for('orders.manage') }}">Manage customer orders <span aria-hidden="true">&#8594;</span></a></p>
+  <div class="workspace-card"><span class="empty-icon" aria-hidden="true">✦</span><div><h2>A place for the team.</h2><p>You're signed in to your staff account. Review customer orders using the order management link above. Additional catalog tools will appear here as the team develops them.</p><a class="text-link" href="{{ url_for('index') }}">Visit the bookstore <span aria-hidden="true">→</span></a></div></div>
 </section>
 {% endblock %}

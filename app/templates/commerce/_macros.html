@@ -1,0 +1,12 @@
+{% macro money(value) -%}${{ "%.2f"|format(value|default(0, true)) }}{%- endmacro %}
+{% macro order_status(status) -%}<span class="commerce-status commerce-status-{{ status }}">{{ status|replace('_', ' ')|title }}</span>{%- endmacro %}
+{% macro progress(current_step) -%}
+<ol class="commerce-progress" aria-label="Order progress">
+  <li {% if current_step == 'cart' %}aria-current="step"{% endif %}><a href="{{ url_for('cart.index') }}"><span>1</span> Your cart</a></li>
+  <li {% if current_step == 'checkout' %}aria-current="step"{% endif %}><span>2</span> Checkout</li>
+  <li {% if current_step == 'order' %}aria-current="step"{% endif %}><span>3</span> Order details</li>
+</ol>
+{%- endmacro %}
+{% macro form_errors(errors) -%}
+{% if errors %}<div class="commerce-errors" role="alert" tabindex="-1"><h2>Please check your order</h2><ul>{% for field, message in errors.items() %}<li>{{ message }}</li>{% endfor %}</ul></div>{% endif %}
+{%- endmacro %}

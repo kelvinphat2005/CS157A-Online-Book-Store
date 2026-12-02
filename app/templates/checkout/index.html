@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "commerce/_macros.html" import money, progress, form_errors %}
+{% block title %}Checkout{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/checkout.js') }}" defer></script>{% endblock %}
+{% block content %}
+<section class="container account-page commerce-page">
+  {{ progress('checkout') }}
+  <p class="eyebrow">ALMOST ON YOUR BOOKSHELF</p>
+  <div class="page-title-row"><h1>Checkout</h1><a class="text-link" href="{{ url_for('cart.index') }}">Edit your cart</a></div>
+  <p class="page-intro">Choose how your next story reaches you, then review your order.</p>
+  {{ form_errors(errors) }}
+  {% if not cart.can_checkout %}<div class="commerce-errors" role="alert"><h2>Your cart needs a quick review</h2><p>Update or remove unavailable books before placing your order.</p><a class="text-link" href="{{ url_for('cart.index') }}">Review your cart <span aria-hidden="true">&#8594;</span></a></div>{% endif %}
+  <form action="{{ url_for('checkout.index') }}" method="post" id="checkout-form" class="commerce-layout"
+        data-checkout-ready="{{ 'true' if cart.can_checkout else 'false' }}"
+        data-pickup-total="{{ (pickup_totals.total_cost * 100)|int }}" data-delivery-total="{{ (delivery_totals.total_cost * 100)|int }}"
+        data-pickup-tax="{{ (pickup_totals.tax_amount * 100)|int }}" data-delivery-tax="{{ (delivery_totals.tax_amount * 100)|int }}"
+        data-pickup-shipping="{{ (pickup_totals.shipping_cost * 100)|int }}" data-delivery-shipping="{{ (delivery_totals.shipping_cost * 100)|int }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="checkout_token" value="{{ checkout_token }}"><input type="hidden" name="quote_token" value="{{ quote_token }}">
+    <div>
+      <fieldset class="commerce-fieldset"><legend>How would you like your books?</legend>
+        <div class="commerce-fulfillment-options">
+          <label class="commerce-choice"><input type="radio" name="fulfillment_type" value="pickup" {% if values.fulfillment_type == 'pickup' %}checked{% endif %} required {% if errors.get('fulfillment_type') %}aria-invalid="true" aria-describedby="fulfillment-type-error"{% endif %}><span><strong>Store pickup <span>{{ money(pickup_totals.total_cost) }} total</span></strong><span class="commerce-choice-description">Free pickup. Check your order details to see when it's ready.</span><span class="commerce-choice-address">{{ pickup_address }}</span></span></label>
+          <label class="commerce-choice"><input type="radio" name="fulfillment_type" value="delivery" {% if values.fulfillment_type == 'delivery' %}checked{% endif %} required {% if errors.get('fulfillment_type') %}aria-invalid="true" aria-describedby="fulfillment-type-error"{% endif %}><span><strong>Delivery <span>{{ money(delivery_totals.total_cost) }} total</span></strong><span class="commerce-choice-description">Delivered to the address below. {{ money(delivery_fee) }} delivery fee.</span></span></label>
+        </div>
+        {% if errors.get('fulfillment_type') %}<p class="commerce-field-error" id="fulfillment-type-error">{{ errors.fulfillment_type }}</p>{% endif %}
+      </fieldset>
+      <div class="commerce-address-panel" id="delivery-address-panel"><label for="fulfillment-address">Delivery address</label><p class="commerce-muted" id="address-help">Include your street address, apartment if applicable, city, state, and ZIP code. Required for delivery.</p><textarea id="fulfillment-address" name="fulfillment_address" maxlength="255" rows="3" autocomplete="street-address" aria-describedby="address-help{% if errors.get('fulfillment_address') %} fulfillment-address-error{% endif %}" {% if errors.get('fulfillment_address') %}aria-invalid="true"{% endif %}>{{ values.fulfillment_address }}</textarea>{% if errors.get('fulfillment_address') %}<p class="commerce-field-error" id="fulfillment-address-error">{{ errors.fulfillment_address }}</p>{% endif %}</div>
+      <section class="commerce-review-items" aria-labelledby="review-books-heading"><div class="commerce-section-heading"><h2 id="review-books-heading">Your books</h2><span class="commerce-muted">{{ cart.total_quantity }} {{ 'book' if cart.total_quantity == 1 else 'books' }}</span></div><ul class="commerce-review-list">{% for item in cart['items'] %}<li><div><a class="commerce-item-title" href="{{ url_for('books.detail', book_id=item.book_id) }}">{{ item.title }}</a><p class="commerce-muted">{{ item.quantity }} &times; {{ money(item.price) }}</p>{% if item.problem %}<p class="commerce-field-error">{{ item.problem }}</p>{% endif %}</div><span>{{ money(item.line_total) }}</span></li>{% endfor %}</ul></section>
+    </div>
+    <aside class="commerce-summary" aria-labelledby="checkout-summary-heading"><p class="eyebrow">ONE LAST LOOK</p><h2 id="checkout-summary-heading">Order summary</h2><dl class="commerce-totals"><div><dt>Books subtotal</dt><dd>{{ money(totals.subtotal) }}</dd></div><div><dt>Tax <span class="commerce-muted">({{ "%.2f"|format(totals.tax_rate * 100) }}%)</span></dt><dd id="checkout-tax">{{ money(totals.tax_amount) }}</dd></div><div><dt>Delivery</dt><dd id="checkout-shipping">{{ money(totals.shipping_cost) }}</dd></div><div class="commerce-grand-total"><dt>Total</dt><dd id="checkout-total" aria-live="polite">{{ money(totals.total_cost) }}</dd></div></dl><p class="commerce-muted">Review your books and fulfillment details before placing your order.</p><button class="button button-full" type="submit" id="place-order-button" {% if not cart.can_checkout %}disabled{% endif %}>Place order <span aria-hidden="true">&#8594;</span></button><p class="commerce-summary-footnote">This class project records your order. No online payment is collected.</p><noscript><p class="commerce-muted">Each pickup or delivery option above shows its full order total.</p></noscript></aside>
+  </form>
+</section>
+{% endblock %}

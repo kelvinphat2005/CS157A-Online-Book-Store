@@ -10,7 +10,8 @@ FK: author_id
 Members(member_id, name, email, role, password_hash)
 PK: member_id
 
-Orders(order_id, member_id, delivery_address, status, total_cost)
+Orders(order_id, member_id, fulfillment_type, fulfillment_address, status,
+       total_cost, tax_amount, shipping_cost, checkout_token)
 PK: order_id
 FK: member_id
 
@@ -37,12 +38,13 @@ book_id is the primary key so this is in BCNF.
 
 Members 
 FD:
-member_is ---> name, email, role, password_hash
+member_id ---> name, email, role, password_hash
 member_id is the primary key so it is in BCNF
 
 Orders
 FD:
-order_id ---> member_id, delivery_address, status, total_cost
+order_id ---> member_id, fulfillment_type, fulfillment_address, status,
+             total_cost, tax_amount, shipping_cost, checkout_token
 Since order_id is primary key so its in BCNF
 
 Reviews
@@ -54,3 +56,22 @@ OrderLine
 FD: 
 (order_id, book_id) ---> quantity, price
 (order_id, book_id) is the primary key and its in BCNF
+
+Commerce update (Andy)
+Orders(order_id, member_id, fulfillment_type, fulfillment_address, total_cost,
+       tax_amount, shipping_cost, checkout_token)
+PK: order_id
+FK: member_id -> Members.member_id
+Order subtotal is calculated from the immutable OrderLine quantity and purchase
+price; it is not redundantly stored. Tax and shipping are historical amount
+snapshots, so changing current checkout settings does not change old receipts.
+checkout_token is an opaque request identifier; legacy seed rows use an empty
+string. All checkout mutations lock the member before looking up this token,
+so repeating a checkout returns its existing order without repeating stock writes.
+FD: order_id -> all remaining Orders attributes. The relation is in BCNF.
+
+CartItems(member_id, book_id, quantity)
+PK: (member_id, book_id)
+FK: member_id -> Members.member_id; book_id -> Books.book_id
+FD: (member_id, book_id) -> quantity. The determinant is the candidate key,
+so this persistent per-member cart relation is in BCNF.
