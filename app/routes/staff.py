@@ -1,5 +1,5 @@
-from flask import Blueprint, render_template
-from .auth import admin_required
+from flask import Blueprint, current_app, render_template
+from mysql.connector import Error
 
 from ..db import get_db
 from .auth import admin_required
