@@ -33,7 +33,7 @@
           <form method="post" action="{{ url_for('staff.update_book', book_id=book.book_id)}}" class="inline-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="number" name="stock" value="{{ book.stock }}">
-            <input type="number" name="price" value="{{ book.price }}">
+            <input type="number" name="price" value="{{ book.price }}" step="0.01">
             <button type="submit" class="button button-small">Save</button>
           </form>
         </td>
