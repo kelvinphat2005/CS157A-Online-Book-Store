@@ -15,6 +15,7 @@
         <th>Price</th>
         <th>Stock</th>
         <th>Status</th>
+        <th>Update</th>
       </tr>
     </thead>
     <tbody>
@@ -26,6 +27,14 @@
         <td>${{ book.price }}</td>
         <td>{{ book.stock }}</td>
         <td>{% if book.is_active %}Active{% else %}Inactive{% endif %}</td>
+        <td>
+          <form method="post" action="{{ url_for('staff.update_book', book_id=book.book_id)}}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="number" name="stock" value="{{ book.stock }}">
+            <input type="number" name="price" value="{{ book.price }}">
+            <button type="submit" class="button button-small">Save</button>
+          </form>
+        </td>
       </tr>
       {% endfor %}
     </tbody>
