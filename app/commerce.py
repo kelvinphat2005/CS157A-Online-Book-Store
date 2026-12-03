@@ -1,0 +1,339 @@
+"""Cart and order business rules using direct, parameterized connector SQL."""
+from contextlib import contextmanager
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from hashlib import sha256
+import json
+import re
+from secrets import token_hex
+
+from flask import current_app
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+
+from .db import get_db
+
+CENT = Decimal("0.01")
+MAX_MONEY = Decimal("99999999.99")
+STATUSES = ("pending", "processing", "ready", "shipped", "delivered", "picked_up", "cancelled")
+
+
+class CommerceError(Exception):
+    def __init__(self, message, status=400, field="form"):
+        super().__init__(message)
+        self.message, self.status, self.field = message, status, field
+
+
+def money(value):
+    try:
+        amount = Decimal(str(value))
+        if not amount.is_finite() or amount < 0:
+            raise InvalidOperation
+        return amount.quantize(CENT, rounding=ROUND_HALF_UP)
+    except (InvalidOperation, ValueError, TypeError):
+        raise CommerceError("A price is unavailable. Please try again shortly.", 503)
+
+
+def quantity(value):
+    text = str(value)
+    maximum = current_app.config.get("MAX_CART_QUANTITY", 99)
+    if not re.fullmatch(r"[0-9]{1,3}", text) or not 1 <= int(text) <= maximum:
+        raise CommerceError(f"Choose a whole quantity between 1 and {maximum}.")
+    return int(text)
+
+
+def pricing_settings():
+    try:
+        rate = Decimal(str(current_app.config.get("CHECKOUT_TAX_RATE", "0.00")))
+        fee = money(current_app.config.get("DELIVERY_FEE", "4.99"))
+        address = str(current_app.config.get("PICKUP_ADDRESS", "Books, Books & Books - Store pickup"))
+        if not rate.is_finite() or not 0 <= rate <= 1 or fee > MAX_MONEY or not 1 <= len(address) <= 255:
+            raise ValueError
+    except (InvalidOperation, ValueError, TypeError):
+        raise CommerceError("Checkout settings are unavailable. Please contact the bookstore.", 503)
+    return rate, fee, address
+
+
+def totals_for(cart, fulfillment_type="pickup"):
+    rate, fee, _ = pricing_settings()
+    subtotal = cart["subtotal"]
+    tax = money(subtotal * rate)
+    shipping = fee if fulfillment_type == "delivery" else Decimal("0.00")
+    total = subtotal + tax + shipping
+    return {"subtotal": subtotal, "tax_amount": tax, "shipping_cost": shipping,
+            "total_cost": total, "tax_rate": rate}
+
+
+@contextmanager
+def transaction():
+    connection = get_db()
+    cursor = None
+    try:
+        connection.start_transaction()
+        cursor = connection.cursor(dictionary=True)
+        yield connection, cursor
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+
+def lock_member(cursor, member_id):
+    # Every cart/order mutation takes this lock before touching inventory.
+    cursor.execute("SELECT member_id FROM Members WHERE member_id = %s FOR UPDATE", (member_id,))
+    if cursor.fetchone() is None:
+        raise CommerceError("Your member account is unavailable. Please sign in again.", 403)
+
+
+def _cart_result(rows):
+    items, subtotal, total_quantity = [], Decimal("0.00"), 0
+    for row in rows:
+        item = dict(row)
+        item["price"] = money(row.get("price", 0))
+        item["quantity"] = int(row["quantity"])
+        item["stock"] = int(row.get("stock") or 0)
+        item["is_active"] = bool(row.get("is_active"))
+        item["line_total"] = item["price"] * item["quantity"]
+        item["available"] = (item["is_active"] and
+            1 <= item["quantity"] <= current_app.config.get("MAX_CART_QUANTITY", 99) and
+            item["stock"] >= item["quantity"])
+        if not item["is_active"]:
+            item["problem"] = "This book is no longer available. Remove it to continue."
+        elif item["quantity"] > item["stock"]:
+            item["problem"] = f"Only {item['stock']} copies are available. Update the quantity or remove this book."
+        elif not item["available"]:
+            item["problem"] = "Update this book to a valid quantity."
+        else:
+            item["problem"] = ""
+        subtotal += item["line_total"]
+        total_quantity += item["quantity"]
+        items.append(item)
+    return {"items": items, "subtotal": subtotal, "total_quantity": total_quantity,
+            "can_checkout": bool(items) and all(i["available"] for i in items) and subtotal <= MAX_MONEY}
+
+
+def _cart_rows(cursor, member_id, lock=False):
+    if not lock:
+        cursor.execute("""
+            SELECT c.book_id, c.quantity, b.title, b.price, b.stock, b.is_active, a.name AS author
+            FROM CartItems c JOIN Books b ON b.book_id = c.book_id
+            JOIN Authors a ON a.author_id = b.author_id
+            WHERE c.member_id = %s ORDER BY c.book_id
+        """, (member_id,))
+        return cursor.fetchall()
+    cursor.execute("SELECT book_id, quantity FROM CartItems WHERE member_id = %s ORDER BY book_id FOR UPDATE", (member_id,))
+    entries, rows = cursor.fetchall(), []
+    # Current locking reads and ascending point lookups prevent stale stock/lock inversion.
+    for entry in entries:
+        cursor.execute("""
+            SELECT book_id, title, price, stock, is_active, author_id
+            FROM Books WHERE book_id = %s FOR UPDATE
+        """, (entry["book_id"],))
+        row = cursor.fetchone()
+        if row is None:
+            raise CommerceError("A book in your cart is unavailable. Please review your cart.", 409)
+        cursor.execute("SELECT name AS author FROM Authors WHERE author_id = %s", (row["author_id"],))
+        author = cursor.fetchone()
+        row["author"] = author["author"] if author else "Unknown author"
+        row["quantity"] = entry["quantity"]
+        rows.append(row)
+    return rows
+
+
+def get_cart(member_id):
+    cursor = get_db().cursor(dictionary=True)
+    try:
+        return _cart_result(_cart_rows(cursor, member_id))
+    finally:
+        cursor.close()
+
+
+def change_cart(member_id, book_id, requested_quantity, add=False):
+    requested_quantity = quantity(requested_quantity)
+    with transaction() as (_, cursor):
+        lock_member(cursor, member_id)
+        cursor.execute("SELECT book_id, stock, is_active FROM Books WHERE book_id = %s FOR UPDATE", (book_id,))
+        book = cursor.fetchone()
+        if not book or not book["is_active"]:
+            raise CommerceError("This book is unavailable.", 404)
+        cursor.execute("SELECT quantity FROM CartItems WHERE member_id = %s AND book_id = %s FOR UPDATE", (member_id, book_id))
+        existing = cursor.fetchone()
+        if not add and existing is None:
+            raise CommerceError("This book is not in your cart.", 404)
+        wanted = requested_quantity + (int(existing["quantity"]) if add and existing else 0)
+        if wanted > current_app.config.get("MAX_CART_QUANTITY", 99):
+            raise CommerceError("The quantity for this book exceeds the cart limit.")
+        if wanted > int(book["stock"]):
+            raise CommerceError(f"Only {book['stock']} copies are available.", 409)
+        if existing:
+            cursor.execute("UPDATE CartItems SET quantity = %s WHERE member_id = %s AND book_id = %s", (wanted, member_id, book_id))
+        else:
+            cursor.execute("INSERT INTO CartItems(member_id, book_id, quantity) VALUES (%s, %s, %s)", (member_id, book_id, wanted))
+
+
+def remove_cart(member_id, book_id=None):
+    with transaction() as (_, cursor):
+        lock_member(cursor, member_id)
+        if book_id is None:
+            cursor.execute("DELETE FROM CartItems WHERE member_id = %s", (member_id,))
+        else:
+            cursor.execute("DELETE FROM CartItems WHERE member_id = %s AND book_id = %s", (member_id, book_id))
+
+
+def _serializer():
+    return URLSafeTimedSerializer(current_app.secret_key, salt="bookstore-checkout-v1")
+
+
+def _fingerprint(cart):
+    rate, fee, pickup = pricing_settings()
+    payload = {"items": [(i["book_id"], i["quantity"], str(i["price"])) for i in cart["items"]],
+               "rate": str(rate), "delivery_fee": str(fee), "pickup_address": pickup}
+    return sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def make_quote(member_id, cart, checkout_token=None):
+    checkout_token = checkout_token or token_hex(32)
+    signed = _serializer().dumps({"member_id": member_id, "cart": _fingerprint(cart), "token": checkout_token})
+    return checkout_token, signed
+
+
+def checkout_values(form, default_type="pickup", validate_address=True):
+    kind = form.get("fulfillment_type", default_type)
+    # Browser street-address textareas commonly submit CRLF-separated lines.
+    address = re.sub(r"[\r\n]+", " ", form.get("fulfillment_address", "")).strip()
+    errors = {}
+    if kind not in ("pickup", "delivery"):
+        errors["fulfillment_type"] = "Choose pickup or delivery."
+    if validate_address and kind == "delivery" and (not address or len(address) > 255 or any(ord(c) < 32 for c in address)):
+        errors["fulfillment_address"] = "Enter a delivery address using 1 to 255 characters."
+    return {"fulfillment_type": kind, "fulfillment_address": address}, errors
+
+
+def create_order(member_id, values, checkout_token, quote_token):
+    if not re.fullmatch(r"[0-9a-f]{64}", checkout_token or ""):
+        raise CommerceError("Reload checkout before placing your order.")
+    with transaction() as (_, cursor):
+        lock_member(cursor, member_id)
+        cursor.execute("SELECT order_id FROM Orders WHERE member_id = %s AND checkout_token = %s LIMIT 1", (member_id, checkout_token))
+        existing = cursor.fetchone()
+        if existing:
+            return existing["order_id"]
+        cart = _cart_result(_cart_rows(cursor, member_id, lock=True))
+        if not cart["items"]:
+            raise CommerceError("Your cart is empty. Add a book before checking out.", 409)
+        if not cart["can_checkout"]:
+            raise CommerceError("A book in your cart is unavailable or exceeds current stock. Review your cart.", 409)
+        try:
+            quote = _serializer().loads(quote_token or "", max_age=3600)
+        except BadSignature:
+            raise CommerceError("Your checkout quote expired. Review the current totals and place your order again.", 409)
+        if not isinstance(quote, dict) or quote.get("member_id") != member_id or quote.get("token") != checkout_token or quote.get("cart") != _fingerprint(cart):
+            raise CommerceError("Your cart or prices changed. Review the current totals before placing your order.", 409)
+        totals = totals_for(cart, values["fulfillment_type"])
+        if totals["total_cost"] > MAX_MONEY:
+            raise CommerceError("This order exceeds the checkout limit. Choose pickup or remove some books and try again.", 409)
+        address = pricing_settings()[2] if values["fulfillment_type"] == "pickup" else values["fulfillment_address"]
+        cursor.execute("""
+            INSERT INTO Orders(member_id, fulfillment_type, fulfillment_address, total_cost,
+                               status, tax_amount, shipping_cost, checkout_token)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        """, (member_id, values["fulfillment_type"], address, totals["total_cost"], "pending",
+              totals["tax_amount"], totals["shipping_cost"], checkout_token))
+        order_id = cursor.lastrowid
+        for item in cart["items"]:
+            cursor.execute("""
+                UPDATE Books SET stock = stock - %s
+                WHERE book_id = %s AND stock >= %s AND is_active = TRUE
+            """, (item["quantity"], item["book_id"], item["quantity"]))
+            if cursor.rowcount != 1:
+                raise CommerceError("Stock changed while placing the order. Please review your cart.", 409)
+            cursor.execute("INSERT INTO OrderLine(order_id, book_id, quantity, price) VALUES (%s, %s, %s, %s)",
+                           (order_id, item["book_id"], item["quantity"], item["price"]))
+        cursor.execute("DELETE FROM CartItems WHERE member_id = %s", (member_id,))
+        return order_id
+
+
+def list_orders(member_id=None, status_filter=None):
+    cursor = get_db().cursor(dictionary=True)
+    sql = """SELECT o.*, m.name AS member_name, m.email AS member_email,
+                    (SELECT COALESCE(SUM(l.quantity), 0) FROM OrderLine l
+                     WHERE l.order_id = o.order_id) AS item_count
+             FROM Orders o JOIN Members m ON m.member_id = o.member_id WHERE 1 = 1"""
+    params = []
+    if member_id is not None:
+        sql += " AND o.member_id = %s"
+        params.append(member_id)
+    if status_filter:
+        sql += " AND o.status = %s"
+        params.append(status_filter)
+    try:
+        cursor.execute(sql + " ORDER BY o.order_id DESC", tuple(params))
+        return cursor.fetchall()
+    finally:
+        cursor.close()
+
+
+def order_detail(order_id, member_id, admin=False):
+    cursor = get_db().cursor(dictionary=True)
+    try:
+        sql = "SELECT o.*, m.name AS member_name, m.email AS member_email FROM Orders o JOIN Members m ON m.member_id = o.member_id WHERE o.order_id = %s"
+        params = (order_id,)
+        if not admin:
+            sql += " AND o.member_id = %s"
+            params += (member_id,)
+        cursor.execute(sql, params)
+        order = cursor.fetchone()
+        if not order:
+            raise CommerceError("Order not found.", 404)
+        cursor.execute("""
+            SELECT l.book_id, l.quantity, l.price, b.title, a.name AS author
+            FROM OrderLine l JOIN Books b ON b.book_id = l.book_id
+            JOIN Authors a ON a.author_id = b.author_id
+            WHERE l.order_id = %s ORDER BY l.book_id
+        """, (order_id,))
+        lines = cursor.fetchall()
+        for line in lines:
+            line["price"] = money(line["price"])
+            line["line_total"] = line["price"] * line["quantity"]
+        order["subtotal"] = sum((line["line_total"] for line in lines), Decimal("0.00"))
+        return order, lines
+    finally:
+        cursor.close()
+
+
+def status_choices(order):
+    if order["status"] == "pending":
+        return ["processing", "cancelled"]
+    if order["status"] == "processing":
+        return ["ready" if order["fulfillment_type"] == "pickup" else "shipped", "cancelled"]
+    return {"ready": ["picked_up"], "shipped": ["delivered"]}.get(order["status"], [])
+
+
+def change_order_status(order_id, member_id, new_status, admin=False):
+    with transaction() as (_, cursor):
+        owner_id = member_id
+        if admin:
+            cursor.execute("SELECT member_id FROM Orders WHERE order_id = %s", (order_id,))
+            owner = cursor.fetchone()
+            if not owner:
+                raise CommerceError("Order not found.", 404)
+            owner_id = owner["member_id"]
+        lock_member(cursor, owner_id)
+        cursor.execute("SELECT * FROM Orders WHERE order_id = %s AND member_id = %s FOR UPDATE", (order_id, owner_id))
+        order = cursor.fetchone()
+        if not order:
+            raise CommerceError("Order not found.", 404)
+        if new_status == order["status"]:
+            return
+        if not admin and (new_status != "cancelled" or order["status"] != "pending"):
+            raise CommerceError("Only pending orders can be cancelled.", 409)
+        if admin and new_status not in status_choices(order):
+            raise CommerceError("That status change is not allowed for this order.", 409)
+        if new_status == "cancelled":
+            cursor.execute("SELECT book_id, quantity FROM OrderLine WHERE order_id = %s ORDER BY book_id", (order_id,))
+            for line in cursor.fetchall():
+                cursor.execute("SELECT book_id FROM Books WHERE book_id = %s FOR UPDATE", (line["book_id"],))
+                cursor.fetchone()
+                cursor.execute("UPDATE Books SET stock = stock + %s WHERE book_id = %s", (line["quantity"], line["book_id"]))
+        cursor.execute("UPDATE Orders SET status = %s WHERE order_id = %s", (new_status, order_id))

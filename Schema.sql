@@ -3,6 +3,7 @@
 -- Members + Books -> Reviews.
 
 -- drop existing tables so this script can be rerun.
+DROP TABLE IF EXISTS CartItems;
 DROP TABLE IF EXISTS Reviews;
 DROP TABLE IF EXISTS OrderLine;
 DROP TABLE IF EXISTS Orders;
@@ -78,9 +79,14 @@ CREATE TABLE Orders (
     fulfillment_type VARCHAR(10) NOT NULL,
     fulfillment_address VARCHAR(255) NOT NULL,
     total_cost DECIMAL(10, 2) NOT NULL,
+    tax_amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    shipping_cost DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    checkout_token VARCHAR(64) NOT NULL DEFAULT '',
     status VARCHAR(20) NOT NULL DEFAULT 'pending',
 
     PRIMARY KEY (order_id),
+
+    INDEX ix_orders_checkout (member_id, checkout_token),
 
     CONSTRAINT fk_orders_member
         FOREIGN KEY (member_id) REFERENCES Members(member_id)
@@ -90,7 +96,10 @@ CREATE TABLE Orders (
         CHECK (fulfillment_type IN ('pickup', 'delivery')),
 
     CONSTRAINT chk_orders_total_cost
-        CHECK (total_cost >= 0)
+        CHECK (total_cost >= 0),
+
+    CONSTRAINT chk_orders_tax_amount CHECK (tax_amount >= 0),
+    CONSTRAINT chk_orders_shipping_cost CHECK (shipping_cost >= 0)
 ) ENGINE = InnoDB;
 
 
@@ -150,5 +159,18 @@ CREATE TABLE Reviews (
         CHECK (rating BETWEEN 1 AND 5)
 );
 
-
-
+-- ============================================================
+-- 7. CartItems - Andy
+-- Saved carts belong to members; adding a book does not reserve stock.
+-- ============================================================
+CREATE TABLE CartItems (
+    member_id INT NOT NULL,
+    book_id INT NOT NULL,
+    quantity INT NOT NULL,
+    PRIMARY KEY (member_id, book_id),
+    CONSTRAINT fk_cartitems_member FOREIGN KEY (member_id)
+        REFERENCES Members(member_id) ON DELETE CASCADE,
+    CONSTRAINT fk_cartitems_book FOREIGN KEY (book_id)
+        REFERENCES Books(book_id) ON DELETE CASCADE,
+    CONSTRAINT chk_cartitems_quantity CHECK (quantity BETWEEN 1 AND 99)
+) ENGINE = InnoDB;

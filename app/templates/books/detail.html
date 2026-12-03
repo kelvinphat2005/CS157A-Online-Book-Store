@@ -18,6 +18,15 @@
     </div>
     {% if book.summary %}<p class="book-summary">{{ book.summary }}</p>{% endif %}
     {% if book.publisher %}<p class="book-publisher">Published by {{ book.publisher }}</p>{% endif %}
+    {% if book.stock > 0 %}
+      {% if session.get('member_id') %}
+      <form action="{{ url_for('cart.add', book_id=book.book_id) }}" method="post" class="book-purchase-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div><label for="book-quantity">Quantity</label><input id="book-quantity" type="number" name="quantity" value="1" min="1" max="{{ [book.stock, config.get('MAX_CART_QUANTITY', 99)]|min }}" step="1" inputmode="numeric" required></div>
+        <button class="button" type="submit">Add to cart <span aria-hidden="true">&#8594;</span></button>
+      </form>
+      {% else %}<p class="book-purchase-prompt"><a class="button" href="{{ url_for('auth.login', next=url_for('books.detail', book_id=book.book_id)) }}">Sign in to add to cart <span aria-hidden="true">&#8594;</span></a></p>{% endif %}
+    {% endif %}
   </article>
 
   <section class="reviews" aria-labelledby="reviews-heading">

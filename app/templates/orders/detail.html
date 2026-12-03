@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "commerce/_macros.html" import money, order_status %}
+{% block title %}Order #{{ order.order_id }}{% endblock %}
+{% block content %}
+<section class="container account-page commerce-page">
+  <a class="back-link" href="{{ url_for('orders.manage') if session.get('role') == 'admin' else url_for('orders.index') }}"><span aria-hidden="true">&#8592;</span> {{ 'Manage orders' if session.get('role') == 'admin' else 'My orders' }}</a>
+  <p class="eyebrow">YOUR ORDER AT A GLANCE</p>
+  <div class="page-title-row"><h1>Order #{{ order.order_id }}</h1>{{ order_status(order.status) }}</div>
+  <p class="page-intro">Your books, order totals, and fulfillment details in one place.</p>
+  <div class="commerce-layout">
+    <div>
+      <section class="commerce-detail-panel" aria-labelledby="fulfillment-heading"><p class="eyebrow">{{ 'STORE PICKUP' if order.fulfillment_type == 'pickup' else 'DELIVERY' }}</p><h2 id="fulfillment-heading">{{ 'Your pickup location' if order.fulfillment_type == 'pickup' else 'Your delivery address' }}</h2><p class="commerce-address">{{ order.fulfillment_address }}</p>
+        {% if order.status == 'pending' %}<p class="commerce-muted">Your order has been placed and is waiting to be processed.</p>
+        {% elif order.status == 'processing' %}<p class="commerce-muted">We're preparing your books.</p>
+        {% elif order.status == 'ready' %}<p class="commerce-muted">Your books are ready for pickup.</p>
+        {% elif order.status == 'shipped' %}<p class="commerce-muted">Your books are on their way.</p>
+        {% elif order.status in ['delivered', 'picked_up', 'completed'] %}<p class="commerce-muted">Your order is complete. Enjoy your next chapter.</p>
+        {% elif order.status == 'cancelled' %}<p class="commerce-muted">This order was cancelled. Its books have been returned to available stock.</p>{% endif %}
+      </section>
+      <section class="commerce-review-items" aria-labelledby="ordered-books-heading"><div class="commerce-section-heading"><h2 id="ordered-books-heading">Books in this order</h2></div><ul class="commerce-review-list">{% for item in lines %}<li><div><a class="commerce-item-title" href="{{ url_for('books.detail', book_id=item.book_id) }}">{{ item.title }}</a>{% if item.author %}<p class="commerce-muted">{{ item.author }}</p>{% endif %}<p class="commerce-muted">{{ item.quantity }} &times; {{ money(item.price) }}</p></div><span>{{ money(item.line_total) }}</span></li>{% endfor %}</ul><p class="commerce-summary-footnote">The prices shown are the prices saved when this order was placed.</p></section>
+      {% if can_cancel %}<section class="commerce-cancel-panel" aria-labelledby="cancel-order-heading"><h2 id="cancel-order-heading">Change of plans?</h2><p class="commerce-muted">You can cancel while this order is pending. Cancellation returns the books to available stock.</p><form action="{{ url_for('orders.cancel', order_id=order.order_id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-small button-outline" type="submit">Cancel order</button></form></section>{% endif %}
+      {% if session.get('role') == 'admin' and status_choices %}<section class="commerce-cancel-panel" aria-labelledby="manage-status-heading"><h2 id="manage-status-heading">Update order status</h2><form action="{{ url_for('orders.update_status', order_id=order.order_id) }}" method="post" class="commerce-status-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="order-status">Next status</label><select id="order-status" name="status" required>{% for status in status_choices %}<option value="{{ status }}">{{ status|replace('_', ' ')|title }}</option>{% endfor %}</select><button class="button button-small" type="submit">Update status</button></form></section>{% endif %}
+    </div>
+    <aside class="commerce-summary" aria-labelledby="receipt-heading"><p class="eyebrow">THE DETAILS</p><h2 id="receipt-heading">Order totals</h2><dl class="commerce-totals"><div><dt>Books subtotal</dt><dd>{{ money(order.subtotal) }}</dd></div><div><dt>Tax</dt><dd>{{ money(order.tax_amount) }}</dd></div><div><dt>Delivery</dt><dd>{{ money(order.shipping_cost) }}</dd></div><div class="commerce-grand-total"><dt>Total</dt><dd>{{ money(order.total_cost) }}</dd></div></dl><p class="commerce-summary-footnote">No online payment was collected through this class project.</p><a class="button button-full button-outline" href="{{ url_for('books.index') }}">Back to the bookshelves <span aria-hidden="true">&#8594;</span></a></aside>
+  </div>
+</section>
+{% endblock %}

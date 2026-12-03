@@ -15,19 +15,21 @@ We aim to provide book lovers with a way to order the books they want in a simpl
 - Members: Stores registered customers and staff accounts.
     - (PK: member id, name, UNIQUE: email, password_hash, role)
 - Orders: Stores customer purchases and fulfillment information.
-    -  (PK: order_id, FK: member id, delivery_address, total cost, status)
+    - (PK: order_id, FK: member_id, fulfillment_type, fulfillment_address, total_cost, tax_amount, shipping_cost, status, checkout_token)
 - OrderLine: Records the books, quantities, and purchase prices associated with each order.
-    - (FK: order_id, FK: book_id, price)
+    - (FK: order_id, FK: book_id, quantity, price)
     - PK: (order_id, book_id)
 - Reviews: Stores members’ ratings and written reviews of books.
     - (PK: review_id, FK: book_id, FK: member id, rating/score, review_text)
 - Authors: Stores information about book authors.
     - (PK: author_id, name)
+- CartItems: Stores each member's saved book quantities.
+    - Composite PK: (member_id, book_id); both are foreign keys; quantity
 
 # Technology
 
 ## Backend
-- Python 3.14.10
+- Python 3.10 or newer (verified with Python 3.12)
 - Flask (web framework and application logic)
 - MySQL Connector/Python (database connector API)
 - Apache HTTP Server (serves the Flask app in deployment)
@@ -64,10 +66,32 @@ flask --app wsgi run --debug
 
 ## Authentication pages (Andy)
 
-The login and registration pages are now connected to the existing Flask-session
-backend. Orders requires login; staff pages require an admin account. Logout is a
-POST form with a CSRF token. See START_HERE_ANDY.md for Windows/macOS/Linux setup,
-local MySQL configuration, and the manual and automated test steps.
+The login and registration pages connect to the existing Flask-session backend.
+Member pages require login; staff pages require an admin account. Forms that
+change data include CSRF protection.
 
-The book catalog, order history, and staff management pages remain placeholders
-for future team features. This update does not change Schema.sql or add sample rows.
+## Cart, checkout, and orders (Andy)
+
+Members can save a cart, update quantities, choose pickup or delivery, place an
+order, view receipts/history, and cancel pending orders. Admins can manage order
+statuses. Checkout calculates prices on the server and commits the order,
+inventory changes, and cart clearing together in a SQL transaction.
+
+The additional `CartItems(member_id, book_id, quantity)` table stores saved carts.
+Orders also keep tax/delivery snapshots and a checkout token. Checkout places
+class-project orders without collecting card details or processing real payments.
+
+For an existing database, use your current MYSQL_* connection settings, then run:
+
+```sh
+python -m flask --app wsgi upgrade-commerce
+python -m flask --app wsgi run --debug
+```
+
+The upgrade adds the new storage without dropping existing accounts, books,
+reviews, or orders. `Schema.sql` drops tables and is for fresh databases only.
+
+See [the setup and feature guide](docs/ANDY_CART_CHECKOUT_ORDERS.md) for Windows
+PowerShell commands, pricing configuration, team integration, and manual checks.
+See [the verification report](docs/ANDY_CART_CHECKOUT_ORDERS_TEST_REPORT.md) for
+automated checks and results.

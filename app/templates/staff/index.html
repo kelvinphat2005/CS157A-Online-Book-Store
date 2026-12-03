@@ -5,7 +5,9 @@
   <p class="eyebrow">BEHIND THE BOOKSHELVES</p>
   <div class="page-title-row"><h1>Staff workspace</h1><span class="pill">Admin account</span></div>
   <p class="page-intro">Welcome back, {{ session.get('name') }}.</p>
+  <p class="book-purchase-prompt"><a class="button" href="{{ url_for('orders.manage') }}">Manage customer orders <span aria-hidden="true">&#8594;</span></a></p>
   <h2>Inventory</h2>
+  <div style="overflow-x: auto;" role="region" aria-label="Book inventory" tabindex="0">
   <table class="inventory-table">
     <thead>
       <tr>
@@ -30,5 +32,6 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
 </section>
 {% endblock %}

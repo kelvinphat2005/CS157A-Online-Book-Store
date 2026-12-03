@@ -13,3 +13,11 @@ MYSQL_PORT = int(os.environ.get("MYSQL_PORT", "3306"))
 MYSQL_USER = os.environ.get("MYSQL_USER", "root")
 MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD", "")
 MYSQL_DATABASE = os.environ.get("MYSQL_DATABASE", "bookstore")
+
+# Demo values are strings so checkout can calculate exact cents with Decimal.
+CHECKOUT_TAX_RATE = os.environ.get("CHECKOUT_TAX_RATE", "0.00")
+DELIVERY_FEE = os.environ.get("DELIVERY_FEE", "4.99")
+PICKUP_ADDRESS = os.environ.get(
+    "PICKUP_ADDRESS", "Store pickup at 1 Washington Sq, San Jose, CA 95192"
+)
+MAX_CART_QUANTITY = 99

@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Please try again{% endblock %}
+{% block content %}
+<section class="container account-page commerce-page"><p class="eyebrow">BOOKS, BOOKS &amp; BOOKS</p><div class="empty-state"><span class="empty-icon" aria-hidden="true">&#10023;</span><h1 class="commerce-error-title">A short pause.</h1><p>{{ message|default("We couldn't complete that request. Please try again shortly.") }}</p><div class="commerce-actions"><a class="button" href="{{ url_for('cart.index') }}">Back to your cart</a><a class="text-link" href="{{ url_for('books.index') }}">Browse the bookshelves <span aria-hidden="true">&#8594;</span></a></div></div></section>
+{% endblock %}

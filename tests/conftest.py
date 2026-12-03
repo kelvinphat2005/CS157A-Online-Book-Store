@@ -1,10 +1,12 @@
-"""Isolated auth tests: real SQL execution without requiring a local MySQL server.
+"""Isolated behavior tests use real SQL without requiring a local MySQL server.
 
-Only the test connector adapts MySQL's %s placeholders to SQLite's ? syntax.
+Only the test connector adapts MySQL syntax to SQLite for fast behavior checks.
+Locking and concurrent transaction behavior are covered separately on real MySQL.
 The application always imports MySQL Connector/Python and stays on MySQL.
 """
 import re
 import sqlite3
+from decimal import Decimal
 
 import pytest
 from werkzeug.security import generate_password_hash
@@ -13,6 +15,7 @@ from app import create_app
 from app import db as db_module
 
 PASSWORD = "Reading123!"
+sqlite3.register_adapter(Decimal, str)
 
 
 class TestCursor:
@@ -25,7 +28,20 @@ class TestCursor:
 
     def execute(self, statement, params=()):
         self.connection.queries.append((statement, params))
-        self.raw.execute(statement.replace("%s", "?"), params)
+        adapted = re.sub(r"\s+FOR UPDATE\b", "", statement, flags=re.I)
+        self.raw.execute(adapted.replace("%s", "?"), params)
+
+    @property
+    def rowcount(self):
+        return self.raw.rowcount
+
+    @property
+    def lastrowid(self):
+        return self.raw.lastrowid
+
+    def executemany(self, statement, params):
+        self.connection.queries.append((statement, params))
+        self.raw.executemany(statement.replace("%s", "?"), params)
 
     def fetchone(self):
         row = self.raw.fetchone()
@@ -49,11 +65,18 @@ class TestConnection:
         self.queries = []
         self.closed = False
 
-    def cursor(self, dictionary=False):
+    def cursor(self, dictionary=False, **kwargs):
         assert dictionary, "Application queries should return named columns."
         cursor = TestCursor(self)
         self.cursors.append(cursor)
         return cursor
+
+    @property
+    def in_transaction(self):
+        return self.raw.in_transaction
+
+    def start_transaction(self, **kwargs):
+        self.raw.execute("BEGIN")
 
     def commit(self):
         self.raw.commit()
@@ -89,7 +112,6 @@ def database(tmp_path, password_hash):
             [("Customer Reader", "customer@example.test", password_hash, "customer"),
              ("Staff Reader", "admin@example.test", password_hash, "admin")],
         )
-        # Catalog tables mirror Schema.sql closely enough for the books pages.
         connection.executescript(
             """
             CREATE TABLE Authors(author_id INTEGER PRIMARY KEY, name TEXT NOT NULL);
@@ -101,6 +123,30 @@ def database(tmp_path, password_hash):
             CREATE TABLE Reviews(
                 review_id INTEGER PRIMARY KEY, book_id INTEGER NOT NULL,
                 member_id INTEGER NOT NULL, rating INTEGER NOT NULL, review_text TEXT NOT NULL
+            );
+            CREATE TABLE Orders(
+                order_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                member_id INTEGER NOT NULL REFERENCES Members(member_id),
+                fulfillment_type TEXT NOT NULL CHECK(fulfillment_type IN ('pickup','delivery')),
+                fulfillment_address TEXT NOT NULL,
+                total_cost NUMERIC NOT NULL CHECK(total_cost >= 0),
+                status TEXT NOT NULL DEFAULT 'pending',
+                tax_amount NUMERIC NOT NULL DEFAULT 0,
+                shipping_cost NUMERIC NOT NULL DEFAULT 0,
+                checkout_token TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE OrderLine(
+                order_id INTEGER NOT NULL REFERENCES Orders(order_id) ON DELETE CASCADE,
+                book_id INTEGER NOT NULL REFERENCES Books(book_id),
+                quantity INTEGER NOT NULL CHECK(quantity > 0),
+                price NUMERIC NOT NULL CHECK(price >= 0),
+                PRIMARY KEY(order_id,book_id)
+            );
+            CREATE TABLE CartItems(
+                member_id INTEGER NOT NULL REFERENCES Members(member_id),
+                book_id INTEGER NOT NULL REFERENCES Books(book_id),
+                quantity INTEGER NOT NULL CHECK(quantity > 0),
+                PRIMARY KEY(member_id,book_id)
             );
             INSERT INTO Authors VALUES (1, 'Ada Writer'), (2, 'Ben Author');
             INSERT INTO Books VALUES

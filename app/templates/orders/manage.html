@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "commerce/_macros.html" import money, order_status %}
+{% block title %}Manage orders{% endblock %}
+{% block content %}
+<section class="container account-page commerce-page">
+  <a class="back-link" href="{{ url_for('staff.index') }}"><span aria-hidden="true">&#8592;</span> Staff workspace</a>
+  <p class="eyebrow">BEHIND EVERY GOOD DELIVERY</p>
+  <div class="page-title-row"><h1>Manage orders</h1><span class="pill">Admin account</span></div>
+  <p class="page-intro">Review customer orders and move each one through pickup or delivery.</p>
+  <form action="{{ url_for('orders.manage') }}" method="get" class="commerce-filter-form"><label for="status-filter">Order status</label><select id="status-filter" name="status"><option value="">All statuses</option>{% for status in statuses %}<option value="{{ status }}" {% if status == status_filter %}selected{% endif %}>{{ status|replace('_', ' ')|title }}</option>{% endfor %}</select><button class="button button-small" type="submit">Filter orders</button>{% if status_filter %}<a class="text-link" href="{{ url_for('orders.manage') }}">Clear filter</a>{% endif %}</form>
+  {% if orders %}<ul class="commerce-order-list">{% for order in orders %}<li class="commerce-order-card"><div class="commerce-order-card-heading"><h2>Order #{{ order.order_id }}</h2>{{ order_status(order.status) }}</div><div class="commerce-order-card-body"><div>{% if order.member_name %}<p>{{ order.member_name }}</p>{% endif %}<p class="commerce-muted">{{ 'Store pickup' if order.fulfillment_type == 'pickup' else 'Delivery' }}{% if order.item_count is defined %} &middot; {{ order.item_count }} {{ 'book' if order.item_count == 1 else 'books' }}{% endif %}</p><p class="commerce-muted commerce-order-address">{{ order.fulfillment_address }}</p></div><strong>{{ money(order.total_cost) }}</strong></div><div class="commerce-order-card-footer"><a class="text-link" href="{{ url_for('orders.detail', order_id=order.order_id) }}">Review and update order <span aria-hidden="true">&#8594;</span></a></div></li>{% endfor %}</ul>
+  {% else %}<div class="empty-state commerce-empty"><h2>No orders to show.</h2><p>{{ 'Try another status to see more orders.' if status_filter else 'Customer orders will appear here when they are placed.' }}</p></div>{% endif %}
+</section>
+{% endblock %}

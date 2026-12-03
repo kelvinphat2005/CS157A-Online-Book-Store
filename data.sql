@@ -107,3 +107,22 @@ INSERT INTO Reviews(review_id, book_id, member_id, rating, review_text) VALUES
 
 
 
+
+-- Demo saved carts: 15 non-NULL rows for the seventh table.
+-- Carts do not reserve stock; checkout verifies and reserves it transactionally.
+INSERT INTO CartItems(member_id, book_id, quantity) VALUES
+(4, 1, 1),
+(5, 2, 1),
+(6, 3, 1),
+(7, 4, 1),
+(8, 5, 1),
+(9, 6, 1),
+(10, 7, 1),
+(11, 8, 1),
+(12, 9, 1),
+(13, 10, 1),
+(14, 11, 1),
+(15, 12, 1),
+(4, 13, 1),
+(5, 14, 1),
+(6, 15, 1);

@@ -6,14 +6,17 @@ def create_app(test_config=None):
     if test_config is not None:
         app.config.update(test_config)
 
-    from . import db, security
+    from . import commerce_schema, db, security
     app.teardown_appcontext(db.close_db)
     security.init_app(app)
+    commerce_schema.init_app(app)
 
-    from .routes import auth, books, orders, reviews, staff
+    from .routes import auth, books, cart, checkout, orders, reviews, staff
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(books.bp)
+    app.register_blueprint(cart.bp)
+    app.register_blueprint(checkout.bp)
     app.register_blueprint(orders.bp)
     app.register_blueprint(reviews.bp)
     app.register_blueprint(staff.bp)
