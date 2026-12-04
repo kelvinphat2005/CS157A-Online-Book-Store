@@ -56,6 +56,6 @@ FD: (member_id, book_id) -> quantity
 
 Under these documented dependencies, every nontrivial determinant is a
 candidate key, so each relation is in BCNF. Cover storage and the local
-free-delivery policy do not introduce additional relations. Schema.sql and
-data.sql still define/populate seven tables with at least 15 complete seed
+free-delivery policy do not introduce additional relations. create_schema.sql and
+initialize_data.sql still define/populate seven tables with at least 15 complete seed
 rows per table.

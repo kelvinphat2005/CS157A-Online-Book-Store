@@ -61,6 +61,7 @@ def protect_auth_forms():
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
+    """Read the member's password hash and start a session after verification."""
     if "member_id" in session:
         return redirect(_destination())
 
@@ -116,6 +117,7 @@ def login():
 
 @bp.route("/register", methods=["GET", "POST"])
 def register():
+    """Validate signup fields and insert a customer with a hashed password."""
     if "member_id" in session:
         return redirect(_destination())
 

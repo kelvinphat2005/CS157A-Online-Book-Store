@@ -1,4 +1,5 @@
 from flask import Flask, render_template
+from mysql.connector import Error as DatabaseError
 
 def create_app(test_config=None):
     app = Flask(__name__)
@@ -7,7 +8,7 @@ def create_app(test_config=None):
         app.config.update(test_config)
 
     from . import book_covers, commerce_schema, db, security
-    app.teardown_appcontext(db.close_db)
+    db.init_app(app)
     security.init_app(app)
     commerce_schema.init_app(app)
     book_covers.init_app(app)
@@ -41,6 +42,12 @@ def create_app(test_config=None):
     @app.errorhandler(404)
     def not_found(error):
         return render_template("errors/404.html"), 404
+
+    @app.errorhandler(DatabaseError)
+    def database_unavailable(error):
+        # Catch database failures outside a route's own query/error handling.
+        app.logger.error("Database operation failed (error %s)", error.errno)
+        return render_template("errors/503.html"), 503
 
     @app.after_request
     def avoid_cached_account_pages(response):

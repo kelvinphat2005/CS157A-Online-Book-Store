@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Temporarily unavailable{% endblock %}
+{% block content %}
+<section class="container account-page">
+  <p class="eyebrow">TEMPORARILY UNAVAILABLE</p>
+  <h1>Please try again shortly.</h1>
+  <p class="page-intro">We couldn't connect to the database. Please retry in a moment.</p>
+  <a class="button" href="{{ url_for('index') }}">Back to home</a>
+</section>
+{% endblock %}

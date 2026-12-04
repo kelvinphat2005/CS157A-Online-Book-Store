@@ -29,6 +29,7 @@ def _book_is_active(cursor, book_id):
 
 @bp.route("/", methods=["POST"])
 def create(book_id):
+    """Insert one rating/review for this member and book."""
     rating = request.form.get("rating", "")
     text = request.form.get("review_text", "").strip()
     if rating not in {"1", "2", "3", "4", "5"}:
@@ -74,6 +75,7 @@ def create(book_id):
 
 @bp.route("/delete", methods=["POST"])
 def delete(book_id):
+    """Delete only a review owned by the signed-in member."""
     db = get_db()
     cursor = db.cursor(dictionary=True)
     try:

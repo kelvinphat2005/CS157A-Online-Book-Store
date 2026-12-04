@@ -78,6 +78,7 @@ def totals_for(cart, fulfillment_type="pickup"):
 
 @contextmanager
 def transaction():
+    """Commit related writes together, or roll them all back after a failure."""
     connection = get_db()
     cursor = None
     try:
@@ -164,6 +165,7 @@ def get_cart(member_id):
 
 
 def change_cart(member_id, book_id, requested_quantity, add=False):
+    """Insert or update a saved quantity after checking the current stock."""
     requested_quantity = quantity(requested_quantity)
     with transaction() as (_, cursor):
         lock_member(cursor, member_id)
@@ -187,6 +189,7 @@ def change_cart(member_id, book_id, requested_quantity, add=False):
 
 
 def remove_cart(member_id, book_id=None):
+    """Delete one cart item or clear the signed-in member's cart."""
     with transaction() as (_, cursor):
         lock_member(cursor, member_id)
         if book_id is None:
@@ -248,6 +251,7 @@ def _read_quote(member_id, checkout_token, quote_token):
 
 
 def create_order(member_id, values, checkout_token, quote_token):
+    """Save receipt/lines, reduce stock, and clear the cart in one transaction."""
     if not re.fullmatch(r"[0-9a-f]{64}", checkout_token or ""):
         raise CommerceError("Reload checkout before placing your order.")
     if values["fulfillment_type"] == "delivery":
@@ -305,6 +309,7 @@ def create_order(member_id, values, checkout_token, quote_token):
 
 
 def list_orders(member_id=None, status_filter=None):
+    """Read customer order history or the staff order list."""
     cursor = get_db().cursor(dictionary=True)
     sql = """SELECT o.*, m.name AS member_name, m.email AS member_email,
                     (SELECT COALESCE(SUM(l.quantity), 0) FROM OrderLine l
@@ -361,6 +366,7 @@ def status_choices(order):
 
 
 def change_order_status(order_id, member_id, new_status, admin=False):
+    """Update fulfillment status and restore reserved stock on cancellation."""
     with transaction() as (_, cursor):
         owner_id = member_id
         if admin:

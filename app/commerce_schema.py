@@ -78,7 +78,7 @@ def init_app(app):
             current_app.logger.exception("Could not upgrade commerce tables")
             raise click.ClickException(
                 "Could not upgrade the bookstore database. Check MYSQL_* settings and "
-                "confirm the original Schema.sql tables exist. Existing records were not dropped."
+                "confirm the original create_schema.sql tables exist. Existing records were not dropped."
             ) from error
         click.echo("Commerce tables are ready. Existing books, members, orders, and reviews were preserved.")
 
