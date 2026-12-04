@@ -19,7 +19,8 @@ def checkout_form(client, fulfillment_type="pickup", **values):
         name: html.unescape(hidden[name])
         for name in ("csrf_token", "checkout_token", "quote_token")
     }
-    fields.update(fulfillment_type=fulfillment_type, fulfillment_address="22 Reader Lane, San Jose, CA 95112")
+    fields.update(fulfillment_type=fulfillment_type, fulfillment_address="22 Reader Lane",
+                  delivery_city="San Jose", delivery_state="CA", delivery_zip="95112")
     fields.update(values)
     return fields
 

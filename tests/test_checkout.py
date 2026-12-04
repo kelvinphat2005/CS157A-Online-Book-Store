@@ -16,7 +16,7 @@ def test_empty_cart_cannot_check_out(client, database):
     assert scalar(database, "SELECT COUNT(*) FROM Orders") == 0
 
 
-@pytest.mark.parametrize("fulfillment_type,shipping,total", [("pickup", "0.00", "59.54"), ("delivery", "4.99", "64.53")])
+@pytest.mark.parametrize("fulfillment_type,shipping,total", [("pickup", "0.00", "59.54"), ("delivery", "0.00", "59.54")])
 def test_checkout_commits_order_lines_totals_stock_and_clears_cart(client, app, database, fulfillment_type, shipping, total):
     app.config.update(CHECKOUT_TAX_RATE="0.0825", DELIVERY_FEE="4.99", PICKUP_ADDRESS="Our bookstore pickup desk")
     sign_in(client)
@@ -42,7 +42,7 @@ def test_checkout_commits_order_lines_totals_stock_and_clears_cart(client, app, 
     assert Decimal(str(order["tax_amount"])) == Decimal("4.54")
     assert Decimal(str(order["shipping_cost"])) == Decimal(shipping)
     assert Decimal(str(order["total_cost"])) == Decimal(total)
-    expected_address = "Our bookstore pickup desk" if fulfillment_type == "pickup" else data["fulfillment_address"]
+    expected_address = "Our bookstore pickup desk" if fulfillment_type == "pickup" else "22 Reader Lane, San Jose, CA 95112"
     assert order["fulfillment_address"] == expected_address
     receipt = client.get(response.location)
     assert receipt.status_code == 200
@@ -189,7 +189,7 @@ def test_receipt_preserves_purchase_prices_after_catalog_and_fee_changes(client,
     app.config.update(CHECKOUT_TAX_RATE="0.50", DELIVERY_FEE="50.00")
     receipt = client.get(response.location)
     assert receipt.status_code == 200
-    assert "$12.50" in receipt.text and "$32.49" in receipt.text
+    assert "$12.50" in receipt.text and "$32.99" in receipt.text
     assert "$99.99" not in receipt.text and "$50.00" not in receipt.text
 
 
@@ -231,7 +231,7 @@ def test_delivery_get_preference_does_not_validate_address_before_submission(cli
 
 @pytest.mark.parametrize("fulfillment_type,expected", [("pickup", 302), ("delivery", 409)])
 def test_checkout_enforces_money_limit_for_selected_fulfillment_only(client, app, database, fulfillment_type, expected):
-    app.config.update(CHECKOUT_TAX_RATE="0.00", DELIVERY_FEE="4.99")
+    app.config.update(CHECKOUT_TAX_RATE="0.00", DELIVERY_FEE="4.99", FREE_DELIVERY_OVER="99999999.99")
     execute(database, "UPDATE Books SET price=99999999.99 WHERE book_id=1")
     sign_in(client)
     post_form(client, "/cart/add/1", quantity="1")
@@ -244,11 +244,11 @@ def test_checkout_enforces_money_limit_for_selected_fulfillment_only(client, app
 def test_multiline_delivery_address_is_normalized_and_saved(client, database):
     sign_in(client)
     post_form(client, "/cart/add/1", quantity="1")
-    address = "123 Reader Lane\r\nApt 4\nSan Jose, CA 95112"
+    address = "123 Reader Lane\r\nApt 4"
     data = checkout_form(client, "delivery", fulfillment_address=address)
     response = client.post("/checkout/", data=data)
     assert response.status_code == 302
     saved = scalar(database, "SELECT fulfillment_address FROM Orders")
-    assert saved == "123 Reader Lane Apt 4 San Jose, CA 95112"
+    assert saved == "123 Reader Lane Apt 4, San Jose, CA 95112"
     receipt = client.get(response.location)
     assert receipt.status_code == 200 and saved in receipt.text

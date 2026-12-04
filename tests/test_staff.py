@@ -218,7 +218,7 @@ def test_quick_update_cannot_change_metadata_or_availability(admin, database):
 
 
 def test_deactivate_and_reactivate_preserve_reviews_carts_and_order_history(admin, database):
-    change(database, "INSERT INTO Orders VALUES (1,1,'pickup','Pickup desk',12.50,'pending',0,0,'historical')")
+    change(database, "INSERT INTO Orders(order_id,member_id,fulfillment_type,fulfillment_address,total_cost,status,tax_amount,shipping_cost,checkout_token) VALUES (1,1,'pickup','Pickup desk',12.50,'pending',0,0,'historical')")
     change(database, "INSERT INTO OrderLine VALUES (1,1,1,12.50)")
     change(database, "INSERT INTO CartItems VALUES (1,1,2)")
     before = {table: rows(database, f"SELECT * FROM {table}") for table in ("Reviews", "Orders", "OrderLine", "CartItems")}

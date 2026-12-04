@@ -15,8 +15,13 @@ MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD", "")
 MYSQL_DATABASE = os.environ.get("MYSQL_DATABASE", "bookstore")
 
 # Demo values are strings so checkout can calculate exact cents with Decimal.
-CHECKOUT_TAX_RATE = os.environ.get("CHECKOUT_TAX_RATE", "0.00")
-DELIVERY_FEE = os.environ.get("DELIVERY_FEE", "4.99")
+# CDTFA City of San Jose rate verified December 4, 2026; paid own-fleet delivery is taxable.
+CHECKOUT_TAX_RATE = os.environ.get("CHECKOUT_TAX_RATE", "0.10")
+DELIVERY_FEE = os.environ.get("DELIVERY_FEE", "10.00")
+FREE_DELIVERY_OVER = os.environ.get("FREE_DELIVERY_OVER", "30.00")
+DELIVERY_TAXABLE = True
+MAX_CONTENT_LENGTH = 8 * 1024 * 1024
+BOOK_COVER_FOLDER = os.environ.get("BOOK_COVER_FOLDER")
 PICKUP_ADDRESS = os.environ.get(
     "PICKUP_ADDRESS", "Store pickup at 1 Washington Sq, San Jose, CA 95192"
 )

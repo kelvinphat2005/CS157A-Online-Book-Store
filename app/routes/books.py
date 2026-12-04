@@ -40,7 +40,7 @@ def index():
         sort = "title"
 
     sql = """
-        SELECT b.book_id, b.title, b.price, b.stock, a.name AS author,
+        SELECT b.book_id, b.title, b.price, b.stock, b.cover_filename, a.name AS author,
                ROUND(AVG(r.rating), 1) AS avg_rating, COUNT(r.review_id) AS review_count
         FROM Books b
         JOIN Authors a ON a.author_id = b.author_id
@@ -53,7 +53,7 @@ def index():
         sql += " AND (b.title LIKE %s ESCAPE '!' OR a.name LIKE %s ESCAPE '!')"
         pattern = _like_pattern(q)
         params += [pattern, pattern]
-    sql += " GROUP BY b.book_id, b.title, b.price, b.stock, a.name"
+    sql += " GROUP BY b.book_id, b.title, b.price, b.stock, b.cover_filename, a.name"
     sql += " ORDER BY " + SORTS[sort][1]
 
     try:
@@ -74,7 +74,7 @@ def detail(book_id):
     try:
         found = _fetch_all(
             """
-            SELECT b.book_id, b.title, b.publisher, b.summary, b.price, b.stock,
+            SELECT b.book_id, b.title, b.publisher, b.summary, b.price, b.stock, b.cover_filename,
                    a.name AS author,
                    (SELECT ROUND(AVG(r.rating), 1) FROM Reviews r
                     WHERE r.book_id = b.book_id) AS avg_rating

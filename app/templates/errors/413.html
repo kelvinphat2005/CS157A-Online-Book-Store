@@ -1,0 +1,3 @@
+{% extends "base.html" %}
+{% block title %}Upload too large{% endblock %}
+{% block content %}<section class="container account-page"><h1>That upload is too large.</h1><p class="page-intro">Choose a cover image no larger than 5 MB, then return to the book form and try again.</p><p class="book-purchase-prompt"><a class="button" href="{{ url_for('staff.index') }}">Back to inventory</a></p></section>{% endblock %}

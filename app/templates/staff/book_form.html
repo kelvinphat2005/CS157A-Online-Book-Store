@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "books/_cover.html" import cover %}
 {% block title %}{{ 'Edit book' if book else 'Add a book' }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/staff.css') }}">{% endblock %}
 {% macro error(field) %}{% if errors.get(field) %}<p class="field-error" id="{{ field }}-error">{{ errors[field] }}</p>{% endif %}{% endmacro %}
@@ -9,10 +10,16 @@
   <p class="eyebrow">CURATE THE COLLECTION</p>
   <div class="page-title-row"><h1>{{ 'Edit book' if book else 'Add a book' }}</h1>{% if book %}<span class="pill">Book #{{ book.book_id }}</span>{% endif %}</div>
   <p class="page-intro">{{ 'Update the details readers see and keep inventory current.' if book else 'Make room on the shelves for another good story.' }} All book fields are required.</p>
-  <form method="post" class="staff-book-form" action="{{ url_for('staff.edit_book', book_id=book.book_id) if book else url_for('staff.create_book') }}">
+  {% if book %}<p class="staff-preview-link"><a class="text-link" href="{{ url_for('staff.preview_book', book_id=book.book_id) }}">View product <span aria-hidden="true">&#8594;</span></a></p>{% endif %}
+  <form method="post" enctype="multipart/form-data" class="staff-book-form" action="{{ url_for('staff.edit_book', book_id=book.book_id) if book else url_for('staff.create_book') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if book %}<input type="hidden" name="book_token" value="{{ book_token }}">{% endif %}
     {% if errors %}<div class="form-alert" role="alert">{{ errors.get('form', 'Review the highlighted fields below.') }}</div>{% endif %}
+    <fieldset class="staff-form-section"><legend>Book cover</legend><div class="staff-cover-editor">
+      {% if book %}{{ cover(book, 'editor') }}{% endif %}
+      <div><div class="form-field"><label for="cover">{{ 'Replace cover image' if book and book.cover_filename else 'Upload cover image' }} <span class="staff-optional">(optional)</span></label><input id="cover" type="file" name="cover" accept="image/jpeg,image/png,image/webp" aria-describedby="cover-help{% if errors.get('cover') %} cover-error{% endif %}" {% if errors.get('cover') %}aria-invalid="true"{% endif %}><p class="field-hint" id="cover-help">JPG, PNG, or WebP. Up to 5 MB and 12 million pixels. Choose the image again if the form needs corrections.</p>{{ error('cover') }}</div>
+      {% if book and book.cover_filename %}<label class="staff-cover-remove"><input type="checkbox" name="remove_cover" value="1"> Remove the current cover</label>{% endif %}</div>
+    </div></fieldset>
     <fieldset class="staff-form-section">
       <legend>Book details</legend>
       <div class="form-field"><label for="title">Title</label><input id="title" name="title" value="{{ values.title }}" maxlength="255" required {{ attributes('title') }}>{{ error('title') }}</div>

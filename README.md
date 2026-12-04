@@ -11,11 +11,11 @@ We aim to provide book lovers with a way to order the books they want in a simpl
 ## Entities
 
 - Books: Stores the book catalog, prices, and available stock.
-    - (PK: book_id, title, FK: author id, publisher, summary, stock, is_active, price)
+    - (PK: book_id, title, FK: author id, publisher, summary, stock, is_active, price, cover_filename)
 - Members: Stores registered customers and staff accounts.
     - (PK: member id, name, UNIQUE: email, password_hash, role)
 - Orders: Stores customer purchases and fulfillment information.
-    - (PK: order_id, FK: member_id, fulfillment_type, fulfillment_address, total_cost, tax_amount, shipping_cost, status, checkout_token)
+    - (PK: order_id, FK: member_id, fulfillment_type, fulfillment_address, total_cost, tax_amount, shipping_cost, status, checkout_token, tax_rate, tax_jurisdiction, taxable_delivery)
 - OrderLine: Records the books, quantities, and purchase prices associated with each order.
     - (FK: order_id, FK: book_id, quantity, price)
     - PK: (order_id, book_id)
@@ -111,3 +111,29 @@ inventory changes. This update uses the existing schema and needs no migration.
 See [the staff guide](docs/ANDY_STAFF_BOOK_MANAGEMENT.md) for usage and Windows
 test commands, and [the staff test report](docs/ANDY_STAFF_TEST_REPORT.md) for
 verification results.
+
+## Book covers, local delivery, and San Jose sales tax
+
+Managers can upload, replace, and remove book covers from the book forms, and
+preview active or inactive products. The public catalog and book detail pages
+display the uploaded covers. Image files persist in `instance/book-covers/`;
+MySQL stores their generated filenames. Back up/copy this directory together
+with the database when moving the site. Uploads are excluded from Git.
+
+San Jose delivery is free when the book subtotal before tax is **greater than
+$30.00**. Exactly $30.00 still has the $10.00 delivery fee. The default San Jose
+sales tax is **10%**, including paid bookstore delivery. Delivery addresses are
+checked with CDTFA's public API; no API key is needed. Pickup works without an
+address-lookup connection. Receipts retain their original tax/fee snapshots.
+
+For an existing database, install requirements and run the non-destructive
+upgrade with your working MYSQL_* settings before starting this version:
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m flask --app wsgi upgrade-store
+```
+
+See [the cover and pricing guide](docs/ANDY_COVERS_DELIVERY_TAX.md) for storage,
+tax sources, migration, and Windows instructions; see [its verification report](docs/ANDY_COVERS_PRICING_TEST_REPORT.md)
+for test coverage and results.

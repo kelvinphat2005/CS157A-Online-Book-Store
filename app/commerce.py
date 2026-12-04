@@ -10,6 +10,7 @@ from flask import current_app
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from .db import get_db
+from . import sales_tax
 
 CENT = Decimal("0.01")
 MAX_MONEY = Decimal("99999999.99")
@@ -42,24 +43,38 @@ def quantity(value):
 
 def pricing_settings():
     try:
-        rate = Decimal(str(current_app.config.get("CHECKOUT_TAX_RATE", "0.00")))
-        fee = money(current_app.config.get("DELIVERY_FEE", "4.99"))
+        rate = Decimal(str(current_app.config.get("CHECKOUT_TAX_RATE", "0.10")))
+        fee = money(current_app.config.get("DELIVERY_FEE", "10.00"))
         address = str(current_app.config.get("PICKUP_ADDRESS", "Books, Books & Books - Store pickup"))
-        if not rate.is_finite() or not 0 <= rate <= 1 or fee > MAX_MONEY or not 1 <= len(address) <= 255:
+        if (not rate.is_finite() or not 0 <= rate <= 1 or rate.quantize(Decimal("0.00001")) != rate
+                or fee > MAX_MONEY or not 1 <= len(address) <= 255):
             raise ValueError
     except (InvalidOperation, ValueError, TypeError):
         raise CommerceError("Checkout settings are unavailable. Please contact the bookstore.", 503)
     return rate, fee, address
 
 
+def delivery_policy():
+    threshold = money(current_app.config.get("FREE_DELIVERY_OVER", "30.00"))
+    taxable = current_app.config.get("DELIVERY_TAXABLE", True)
+    if threshold > MAX_MONEY or not isinstance(taxable, bool):
+        raise CommerceError("Checkout settings are unavailable. Please contact the bookstore.", 503)
+    return threshold, taxable
+
+
 def totals_for(cart, fulfillment_type="pickup"):
     rate, fee, _ = pricing_settings()
+    threshold, taxable_delivery = delivery_policy()
     subtotal = cart["subtotal"]
-    tax = money(subtotal * rate)
-    shipping = fee if fulfillment_type == "delivery" else Decimal("0.00")
+    free_delivery = subtotal > threshold
+    shipping = fee if fulfillment_type == "delivery" and not free_delivery else Decimal("0.00")
+    taxable_base = subtotal + (shipping if taxable_delivery else Decimal("0.00"))
+    tax = money(taxable_base * rate)
     total = subtotal + tax + shipping
     return {"subtotal": subtotal, "tax_amount": tax, "shipping_cost": shipping,
-            "total_cost": total, "tax_rate": rate}
+            "total_cost": total, "tax_rate": rate, "taxable_base": taxable_base,
+            "free_delivery": free_delivery, "free_delivery_over": threshold,
+            "taxable_delivery": taxable_delivery and shipping > 0}
 
 
 @contextmanager
@@ -187,8 +202,10 @@ def _serializer():
 
 def _fingerprint(cart):
     rate, fee, pickup = pricing_settings()
+    threshold, taxable_delivery = delivery_policy()
     payload = {"items": [(i["book_id"], i["quantity"], str(i["price"])) for i in cart["items"]],
-               "rate": str(rate), "delivery_fee": str(fee), "pickup_address": pickup}
+               "rate": str(rate), "delivery_fee": str(fee), "pickup_address": pickup,
+               "free_delivery_over": str(threshold), "taxable_delivery": taxable_delivery}
     return sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
@@ -202,17 +219,51 @@ def checkout_values(form, default_type="pickup", validate_address=True):
     kind = form.get("fulfillment_type", default_type)
     # Browser street-address textareas commonly submit CRLF-separated lines.
     address = re.sub(r"[\r\n]+", " ", form.get("fulfillment_address", "")).strip()
+    city = " ".join(form.get("delivery_city", "" if validate_address else "San Jose").split())
+    state = form.get("delivery_state", "" if validate_address else "CA").strip().upper()
+    zipcode = form.get("delivery_zip", "").strip()
     errors = {}
     if kind not in ("pickup", "delivery"):
         errors["fulfillment_type"] = "Choose pickup or delivery."
-    if validate_address and kind == "delivery" and (not address or len(address) > 255 or any(ord(c) < 32 for c in address)):
-        errors["fulfillment_address"] = "Enter a delivery address using 1 to 255 characters."
-    return {"fulfillment_type": kind, "fulfillment_address": address}, errors
+    if validate_address and kind == "delivery":
+        if not address or len(address) > 200 or any(ord(c) < 32 or ord(c) == 127 for c in address):
+            errors["fulfillment_address"] = "Enter a street address using 1 to 200 characters."
+        if city.casefold() != "san jose":
+            errors["delivery_city"] = "Delivery is available only within the City of San Jose."
+        if state != "CA":
+            errors["delivery_state"] = "Delivery is available only in San Jose, California."
+        if not re.fullmatch(r"[0-9]{5}", zipcode):
+            errors["delivery_zip"] = "Enter the five-digit ZIP code for your San Jose address."
+    return {"fulfillment_type": kind, "fulfillment_address": address,
+            "delivery_city": city, "delivery_state": state, "delivery_zip": zipcode}, errors
+
+
+def _read_quote(member_id, checkout_token, quote_token):
+    try:
+        quote = _serializer().loads(quote_token or "", max_age=3600)
+    except BadSignature:
+        raise CommerceError("Your checkout quote expired. Review the current totals and place your order again.", 409)
+    if not isinstance(quote, dict) or quote.get("member_id") != member_id or quote.get("token") != checkout_token:
+        raise CommerceError("Your cart or prices changed. Review the current totals before placing your order.", 409)
+    return quote
 
 
 def create_order(member_id, values, checkout_token, quote_token):
     if not re.fullmatch(r"[0-9a-f]{64}", checkout_token or ""):
         raise CommerceError("Reload checkout before placing your order.")
+    if values["fulfillment_type"] == "delivery":
+        # Return completed retries even if CDTFA is unavailable. Do the network
+        # lookup before taking inventory locks, then recheck the token under lock.
+        with transaction() as (_, cursor):
+            cursor.execute("SELECT order_id FROM Orders WHERE member_id = %s AND checkout_token = %s LIMIT 1", (member_id, checkout_token))
+            existing = cursor.fetchone()
+            if existing:
+                return existing["order_id"]
+        _read_quote(member_id, checkout_token, quote_token)
+        try:
+            sales_tax.verify_delivery(values, pricing_settings()[0])
+        except sales_tax.TaxAddressError as error:
+            raise CommerceError(error.message, error.status, error.field) from None
     with transaction() as (_, cursor):
         lock_member(cursor, member_id)
         cursor.execute("SELECT order_id FROM Orders WHERE member_id = %s AND checkout_token = %s LIMIT 1", (member_id, checkout_token))
@@ -224,22 +275,22 @@ def create_order(member_id, values, checkout_token, quote_token):
             raise CommerceError("Your cart is empty. Add a book before checking out.", 409)
         if not cart["can_checkout"]:
             raise CommerceError("A book in your cart is unavailable or exceeds current stock. Review your cart.", 409)
-        try:
-            quote = _serializer().loads(quote_token or "", max_age=3600)
-        except BadSignature:
-            raise CommerceError("Your checkout quote expired. Review the current totals and place your order again.", 409)
-        if not isinstance(quote, dict) or quote.get("member_id") != member_id or quote.get("token") != checkout_token or quote.get("cart") != _fingerprint(cart):
+        quote = _read_quote(member_id, checkout_token, quote_token)
+        if quote.get("cart") != _fingerprint(cart):
             raise CommerceError("Your cart or prices changed. Review the current totals before placing your order.", 409)
         totals = totals_for(cart, values["fulfillment_type"])
         if totals["total_cost"] > MAX_MONEY:
             raise CommerceError("This order exceeds the checkout limit. Choose pickup or remove some books and try again.", 409)
-        address = pricing_settings()[2] if values["fulfillment_type"] == "pickup" else values["fulfillment_address"]
+        address = pricing_settings()[2] if values["fulfillment_type"] == "pickup" else (
+            f"{values['fulfillment_address']}, San Jose, CA {values['delivery_zip']}")
         cursor.execute("""
             INSERT INTO Orders(member_id, fulfillment_type, fulfillment_address, total_cost,
-                               status, tax_amount, shipping_cost, checkout_token)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                               status, tax_amount, shipping_cost, checkout_token,
+                               tax_rate, tax_jurisdiction, taxable_delivery)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """, (member_id, values["fulfillment_type"], address, totals["total_cost"], "pending",
-              totals["tax_amount"], totals["shipping_cost"], checkout_token))
+              totals["tax_amount"], totals["shipping_cost"], checkout_token,
+              totals["tax_rate"], "San Jose, CA", totals["taxable_delivery"]))
         order_id = cursor.lastrowid
         for item in cart["items"]:
             cursor.execute("""

@@ -18,13 +18,14 @@ from app import create_app
 from commerce_helpers import checkout_form, post_form
 from conftest import sign_in
 from staff_helpers import active_form, edit_book_form, new_book_form, quick_form
+from tax_helpers import install_tax_lookup
 
 pytestmark = pytest.mark.skipif(os.environ.get("BOOKSTORE_TEST_MYSQL") != "1",
                                 reason="Set BOOKSTORE_TEST_MYSQL=1 to use a real MySQL server.")
 
 
 @pytest.fixture
-def staff_mysql_app(password_hash):
+def staff_mysql_app(password_hash, tmp_path):
     settings = dict(host=os.environ.get("MYSQL_HOST", "127.0.0.1"),
                     port=int(os.environ.get("MYSQL_PORT", "3306")),
                     user=os.environ.get("MYSQL_USER", "root"),
@@ -52,8 +53,10 @@ def staff_mysql_app(password_hash):
         connection.commit()
         app = create_app(dict(TESTING=True, SECRET_KEY="staff-mysql-tests-only", MYSQL_HOST=settings["host"],
                               MYSQL_PORT=settings["port"], MYSQL_USER=settings["user"], MYSQL_PASSWORD=settings["password"],
-                              MYSQL_DATABASE=database, CHECKOUT_TAX_RATE="0.0825", DELIVERY_FEE="4.99"))
+                              MYSQL_DATABASE=database, CHECKOUT_TAX_RATE="0.0825", DELIVERY_FEE="4.99",
+                              BOOK_COVER_FOLDER=str(tmp_path / "covers")))
         app.staff_mysql_settings = dict(settings, database=database)
+        install_tax_lookup(app)
         yield app
     finally:
         connection.rollback()

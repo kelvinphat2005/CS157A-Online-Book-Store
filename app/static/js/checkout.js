@@ -15,6 +15,7 @@
     const delivery = selected.value === "delivery";
     addressPanel.hidden = !delivery;
     address.required = delivery;
+    document.getElementById("delivery-zip").required = delivery;
     const prefix = delivery ? "delivery" : "pickup";
     document.getElementById("checkout-total").textContent = formatCents(form.dataset[prefix + "Total"]);
     document.getElementById("checkout-tax").textContent = formatCents(form.dataset[prefix + "Tax"]);
