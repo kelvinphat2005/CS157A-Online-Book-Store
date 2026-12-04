@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "books/_macros.html" import stock_label, rating_label, price %}
+{% from "books/_cover.html" import cover %}
 {% block title %}The bookshelves{% endblock %}
 {% block content %}
 <section class="container account-page">
@@ -33,6 +34,7 @@
     {% for book in books %}
     <li>
       <a class="book-card" href="{{ url_for('books.detail', book_id=book.book_id) }}">
+        {{ cover(book) }}
         <h2 class="book-card-title">{{ book.title }}</h2>
         <p class="book-card-author">{{ book.author }}</p>
         {{ rating_label(book.avg_rating, book.review_count) }}

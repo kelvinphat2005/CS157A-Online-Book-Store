@@ -30,7 +30,7 @@ def index():
                 order_id = commerce.create_order(session["member_id"], values,
                     request.form.get("checkout_token", ""), request.form.get("quote_token", ""))
             except commerce.CommerceError as error:
-                if error.status == 503:
+                if error.status == 503 and error.field == "form":
                     raise
                 errors[error.field] = error.message
                 status = error.status

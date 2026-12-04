@@ -2,7 +2,7 @@
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from mysql.connector import Error
 
-from .. import staff_books
+from .. import book_covers, staff_books
 from ..security import validate_csrf
 from .auth import admin_required
 
@@ -36,10 +36,37 @@ def _form_page(values, errors, book=None, status=200):
                            book_token=staff_books.version_token(book) if book else ""), status
 
 
+def _cover_input(errors):
+    try:
+        cover = book_covers.prepare(request.files.get("cover"))
+        remove = request.form.get("remove_cover", "")
+        if remove not in {"", "1"}:
+            raise book_covers.CoverError("Choose whether to remove the current cover.")
+        if cover and remove:
+            raise book_covers.CoverError("Choose a replacement cover or remove the current cover, rather than both.")
+        return cover, remove == "1"
+    except book_covers.CoverError as error:
+        errors["cover"] = error.message
+        return None, False
+
+
 @bp.route("/")
 @admin_required
 def index():
     return _inventory_page()
+
+
+@bp.route("/books/<int:book_id>")
+@admin_required
+def preview_book(book_id):
+    try:
+        book = staff_books.preview_book(book_id)
+    except staff_books.BookError:
+        abort(404)
+    except Error:
+        current_app.logger.exception("Could not preview book %s", book_id)
+        return _unavailable()
+    return render_template("staff/book_preview.html", book=book)
 
 
 @bp.route("/books/new", methods=["GET", "POST"])
@@ -49,10 +76,13 @@ def create_book():
     if request.method == "POST":
         validate_csrf()
         values, errors = staff_books.validate_values(request.form)
+        cover, _ = _cover_input(errors)
         status = 400
         if not errors:
             try:
-                staff_books.create_book(values)
+                staff_books.create_book(values, cover)
+            except book_covers.CoverError as error:
+                errors["cover"], status = error.message, error.status
             except staff_books.BookError as error:
                 errors[error.field], status = error.message, error.status
             except Error:
@@ -71,11 +101,14 @@ def edit_book(book_id):
     if request.method == "POST":
         validate_csrf()
         values, errors = staff_books.validate_values(request.form)
+        cover, remove_cover = _cover_input(errors)
         status = 400
         if not errors:
             try:
                 revision = staff_books.read_version(request.form.get("book_token", ""), book_id)
-                staff_books.update_book(book_id, values, revision)
+                staff_books.update_book(book_id, values, revision, cover=cover, remove_cover=remove_cover)
+            except book_covers.CoverError as error:
+                errors["cover"], status = error.message, error.status
             except staff_books.BookError as error:
                 if error.status == 404:
                     abort(404)

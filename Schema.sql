@@ -57,6 +57,7 @@ CREATE TABLE Books (
     stock INT NOT NULL DEFAULT 0,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     price DECIMAL(10, 2) NOT NULL,
+    cover_filename VARCHAR(64) NOT NULL DEFAULT '',
 
     PRIMARY KEY (book_id),
 
@@ -82,6 +83,9 @@ CREATE TABLE Orders (
     tax_amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
     shipping_cost DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
     checkout_token VARCHAR(64) NOT NULL DEFAULT '',
+    tax_rate DECIMAL(6, 5) NOT NULL DEFAULT 0,
+    tax_jurisdiction VARCHAR(100) NOT NULL DEFAULT '',
+    taxable_delivery BOOLEAN NOT NULL DEFAULT FALSE,
     status VARCHAR(20) NOT NULL DEFAULT 'pending',
 
     PRIMARY KEY (order_id),
@@ -99,6 +103,7 @@ CREATE TABLE Orders (
         CHECK (total_cost >= 0),
 
     CONSTRAINT chk_orders_tax_amount CHECK (tax_amount >= 0),
+    CONSTRAINT chk_orders_tax_rate CHECK (tax_rate BETWEEN 0 AND 1),
     CONSTRAINT chk_orders_shipping_cost CHECK (shipping_cost >= 0)
 ) ENGINE = InnoDB;
 

@@ -6,10 +6,11 @@ def create_app(test_config=None):
     if test_config is not None:
         app.config.update(test_config)
 
-    from . import commerce_schema, db, security
+    from . import book_covers, commerce_schema, db, security
     app.teardown_appcontext(db.close_db)
     security.init_app(app)
     commerce_schema.init_app(app)
+    book_covers.init_app(app)
 
     from .routes import auth, books, cart, checkout, orders, reviews, staff
 
@@ -32,6 +33,10 @@ def create_app(test_config=None):
     @app.errorhandler(403)
     def forbidden(error):
         return render_template("errors/403.html"), 403
+
+    @app.errorhandler(413)
+    def upload_too_large(error):
+        return render_template("errors/413.html"), 413
 
     @app.errorhandler(404)
     def not_found(error):

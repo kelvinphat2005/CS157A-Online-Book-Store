@@ -1,77 +1,61 @@
-Relational Schema 
+Relational schema and BCNF notes
 
 Authors(author_id, name)
 PK: author_id
+FD: author_id -> name
 
-Books(book_id, title, publisher, price, summary, stock, is_active, author_id)
+Books(book_id, title, publisher, price, summary, stock, is_active, author_id,
+      cover_filename)
 PK: book_id
-FK: author_id
+FK: author_id -> Authors.author_id
+FD: book_id -> all other Books attributes
+cover_filename is a generated relative filename, not an absolute server path.
+Image bytes live in the persistent cover directory. A missing cover uses ''.
 
 Members(member_id, name, email, role, password_hash)
 PK: member_id
+Alternate candidate key: email (UNIQUE, NOT NULL)
+FDs: member_id -> all other Members attributes;
+     email -> all other Members attributes
 
 Orders(order_id, member_id, fulfillment_type, fulfillment_address, status,
-       total_cost, tax_amount, shipping_cost, checkout_token)
+       total_cost, tax_amount, shipping_cost, checkout_token, tax_rate,
+       tax_jurisdiction, taxable_delivery)
 PK: order_id
-FK: member_id
+FK: member_id -> Members.member_id
+FD: order_id -> all other Orders attributes
+Amounts, applied rate/jurisdiction, and delivery-tax treatment are historical
+facts captured at checkout. Rates and tax treatment can change over time; they
+are not recalculated from today's configuration when an old receipt is opened.
+Legacy unknown tax metadata uses 0 or '', without changing historical amounts.
+The subtotal is calculated from OrderLine quantity and purchase price and is
+not redundantly stored in Orders. The checkout token is an opaque retry key;
+legacy/seed rows can use an empty token. The application serializes checkout
+per member and returns the existing order for a completed retry.
+
+OrderLine(order_id, book_id, quantity, price)
+PK: (order_id, book_id)
+FK: order_id -> Orders.order_id
+FK: book_id -> Books.book_id
+FD: (order_id, book_id) -> quantity, price
+price is the purchase-price snapshot, not the book's current catalog price.
 
 Reviews(review_id, book_id, member_id, rating, review_text)
 PK: review_id
-FK: book_id, member_id
-
-Orderline(order_id, book_id, quantity, price)
-PK: (order_id, book_id)
-FK: order_id
-FK: book_id
-
-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-For BCNF : 
-Authors 
-FD : author_id --> name
-Since author_id is the primary key its in BCNF.
-
-Books 
-FD: 
-book_id ---> title, publisher, price, summary, stock, is_active, author_id
-book_id is the primary key so this is in BCNF.
-
-Members 
-FD:
-member_id ---> name, email, role, password_hash
-member_id is the primary key so it is in BCNF
-
-Orders
-FD:
-order_id ---> member_id, fulfillment_type, fulfillment_address, status,
-             total_cost, tax_amount, shipping_cost, checkout_token
-Since order_id is primary key so its in BCNF
-
-Reviews
-FD:
-review_id ---> book_id, member_id, rating, review_text
-review_id is the primary key so its in BCNF
-
-OrderLine
-FD: 
-(order_id, book_id) ---> quantity, price
-(order_id, book_id) is the primary key and its in BCNF
-
-Commerce update (Andy)
-Orders(order_id, member_id, fulfillment_type, fulfillment_address, total_cost,
-       tax_amount, shipping_cost, checkout_token)
-PK: order_id
+Alternate candidate key: (member_id, book_id), enforced by UNIQUE
+FK: book_id -> Books.book_id
 FK: member_id -> Members.member_id
-Order subtotal is calculated from the immutable OrderLine quantity and purchase
-price; it is not redundantly stored. Tax and shipping are historical amount
-snapshots, so changing current checkout settings does not change old receipts.
-checkout_token is an opaque request identifier; legacy seed rows use an empty
-string. All checkout mutations lock the member before looking up this token,
-so repeating a checkout returns its existing order without repeating stock writes.
-FD: order_id -> all remaining Orders attributes. The relation is in BCNF.
+FDs: review_id -> all other Reviews attributes;
+     (member_id, book_id) -> review_id, rating, review_text
 
 CartItems(member_id, book_id, quantity)
 PK: (member_id, book_id)
-FK: member_id -> Members.member_id; book_id -> Books.book_id
-FD: (member_id, book_id) -> quantity. The determinant is the candidate key,
-so this persistent per-member cart relation is in BCNF.
+FK: member_id -> Members.member_id
+FK: book_id -> Books.book_id
+FD: (member_id, book_id) -> quantity
+
+Under these documented dependencies, every nontrivial determinant is a
+candidate key, so each relation is in BCNF. Cover storage and the local
+free-delivery policy do not introduce additional relations. Schema.sql and
+data.sql still define/populate seven tables with at least 15 complete seed
+rows per table.

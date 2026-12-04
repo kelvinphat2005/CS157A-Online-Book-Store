@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "books/_macros.html" import stock_label, rating_label, price %}
+{% from "books/_cover.html" import cover %}
 {% block title %}{{ book.title if book else "Book unavailable" }}{% endblock %}
 {% block content %}
 <section class="container account-page">
@@ -8,7 +9,9 @@
   {% if unavailable %}
   <div class="empty-state"><span class="empty-icon" aria-hidden="true">✧</span><h2>This page is resting.</h2><p>We couldn't load this book right now. Please try again shortly.</p></div>
   {% else %}
-  <article class="book-detail">
+  <article class="book-detail book-detail-with-cover">
+    <div class="book-detail-cover">{{ cover(book, 'detail') }}</div>
+    <div class="book-detail-copy">
     <p class="eyebrow">{{ book.author }}</p>
     <h1>{{ book.title }}</h1>
     <div class="book-detail-meta">
@@ -27,6 +30,7 @@
       </form>
       {% else %}<p class="book-purchase-prompt"><a class="button" href="{{ url_for('auth.login', next=url_for('books.detail', book_id=book.book_id)) }}">Sign in to add to cart <span aria-hidden="true">&#8594;</span></a></p>{% endif %}
     {% endif %}
+    </div>
   </article>
 
   <section class="reviews" aria-labelledby="reviews-heading">

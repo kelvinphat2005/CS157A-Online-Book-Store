@@ -31,6 +31,9 @@ def upgrade_commerce():
             "tax_amount": "DECIMAL(10, 2) NOT NULL DEFAULT 0.00",
             "shipping_cost": "DECIMAL(10, 2) NOT NULL DEFAULT 0.00",
             "checkout_token": "VARCHAR(64) NOT NULL DEFAULT ''",
+            "tax_rate": "DECIMAL(6, 5) NOT NULL DEFAULT 0",
+            "tax_jurisdiction": "VARCHAR(100) NOT NULL DEFAULT ''",
+            "taxable_delivery": "BOOLEAN NOT NULL DEFAULT FALSE",
         }
         for column, definition in additions.items():
             if column not in columns:
@@ -51,7 +54,13 @@ def upgrade_commerce():
         ):
             if name not in checks:
                 cursor.execute(f"ALTER TABLE Orders ADD CONSTRAINT {name} CHECK ({column} >= 0)")
+        if "chk_orders_tax_rate" not in checks:
+            cursor.execute("ALTER TABLE Orders ADD CONSTRAINT chk_orders_tax_rate CHECK (tax_rate BETWEEN 0 AND 1)")
         cursor.execute(CART_TABLE_SQL)
+        cursor.execute("SHOW COLUMNS FROM Books")
+        book_columns = {row["Field"] for row in cursor.fetchall()}
+        if "cover_filename" not in book_columns:
+            cursor.execute("ALTER TABLE Books ADD COLUMN cover_filename VARCHAR(64) NOT NULL DEFAULT ''")
         connection.commit()
     except Exception:
         connection.rollback()
@@ -63,7 +72,7 @@ def upgrade_commerce():
 def init_app(app):
     @app.cli.command("upgrade-commerce")
     def upgrade_command():
-        """Add cart storage and order receipt fields while preserving existing rows."""
+        """Add cover filenames and receipt/tax fields while preserving existing rows."""
         try:
             upgrade_commerce()
         except Error as error:
@@ -73,3 +82,5 @@ def init_app(app):
                 "confirm the original Schema.sql tables exist. Existing records were not dropped."
             ) from error
         click.echo("Commerce tables are ready. Existing books, members, orders, and reviews were preserved.")
+
+    app.cli.add_command(upgrade_command, "upgrade-store")

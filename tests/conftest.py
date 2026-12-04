@@ -13,6 +13,7 @@ from werkzeug.security import generate_password_hash
 
 from app import create_app
 from app import db as db_module
+from tax_helpers import install_tax_lookup
 
 PASSWORD = "Reading123!"
 sqlite3.register_adapter(Decimal, str)
@@ -118,7 +119,8 @@ def database(tmp_path, password_hash):
             CREATE TABLE Books(
                 book_id INTEGER PRIMARY KEY, title TEXT NOT NULL, author_id INTEGER NOT NULL,
                 publisher TEXT, summary TEXT, stock INTEGER NOT NULL DEFAULT 0,
-                is_active BOOLEAN NOT NULL DEFAULT TRUE, price NUMERIC NOT NULL
+                is_active BOOLEAN NOT NULL DEFAULT TRUE, price NUMERIC NOT NULL,
+                cover_filename TEXT NOT NULL DEFAULT ''
             );
             CREATE TABLE Reviews(
                 review_id INTEGER PRIMARY KEY, book_id INTEGER NOT NULL,
@@ -133,7 +135,10 @@ def database(tmp_path, password_hash):
                 status TEXT NOT NULL DEFAULT 'pending',
                 tax_amount NUMERIC NOT NULL DEFAULT 0,
                 shipping_cost NUMERIC NOT NULL DEFAULT 0,
-                checkout_token TEXT NOT NULL DEFAULT ''
+                checkout_token TEXT NOT NULL DEFAULT '',
+                tax_rate NUMERIC NOT NULL DEFAULT 0,
+                tax_jurisdiction TEXT NOT NULL DEFAULT '',
+                taxable_delivery BOOLEAN NOT NULL DEFAULT FALSE
             );
             CREATE TABLE OrderLine(
                 order_id INTEGER NOT NULL REFERENCES Orders(order_id) ON DELETE CASCADE,
@@ -149,7 +154,7 @@ def database(tmp_path, password_hash):
                 PRIMARY KEY(member_id,book_id)
             );
             INSERT INTO Authors VALUES (1, 'Ada Writer'), (2, 'Ben Author');
-            INSERT INTO Books VALUES
+            INSERT INTO Books(book_id,title,author_id,publisher,summary,stock,is_active,price) VALUES
                 (1, 'Garden Paths', 1, 'Leaf Press', 'A walk through gardens.', 20, TRUE, 12.50),
                 (2, 'Ocean Notes', 2, 'Tide House', 'Stories from the sea.', 3, TRUE, 30.00),
                 (3, 'Hidden Draft', 1, 'Leaf Press', 'Not for sale yet.', 9, FALSE, 5.00),
@@ -164,7 +169,7 @@ def database(tmp_path, password_hash):
 
 
 @pytest.fixture
-def app(database, monkeypatch):
+def app(database, monkeypatch, tmp_path):
     connections = []
 
     def connect(**settings):
@@ -178,8 +183,10 @@ def app(database, monkeypatch):
     application = create_app({
         "TESTING": True, "SECRET_KEY": "only-used-by-tests",
         "MYSQL_DATABASE": "bookstore_test", "MYSQL_PORT": 3306,
+        "BOOK_COVER_FOLDER": str(tmp_path / "covers"),
     })
     application.test_connections = connections
+    install_tax_lookup(application)
     return application
 
 

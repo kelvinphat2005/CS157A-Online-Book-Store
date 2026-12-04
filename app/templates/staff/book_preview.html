@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "books/_cover.html" import cover %}
+{% from "books/_macros.html" import price %}
+{% block title %}Preview {{ book.title }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/staff.css') }}">{% endblock %}
+{% block content %}
+<section class="container account-page staff-page">
+  <a class="text-link staff-back" href="{{ url_for('staff.index') }}"><span aria-hidden="true">&#8592;</span> Back to inventory</a>
+  <p class="eyebrow">PRODUCT PREVIEW &middot; BOOK #{{ book.book_id }}</p>
+  <article class="book-detail book-detail-with-cover"><div class="book-detail-cover">{{ cover(book, 'detail') }}</div><div class="book-detail-copy"><p class="eyebrow">{{ book.author }}</p><h1>{{ book.title }}</h1><p class="book-detail-meta"><strong class="book-price">{{ price(book.price) }}</strong><span class="staff-badge{% if not book.is_active %} staff-badge-inactive{% endif %}">{{ 'Available' if book.is_active else 'Inactive' }}</span></p><p class="staff-muted">{{ book.stock }} copies in stock</p><p class="book-summary">{{ book.summary or 'No description yet.' }}</p><p class="book-publisher">Published by {{ book.publisher or 'Not specified' }}</p><div class="staff-toolbar"><a class="button" href="{{ url_for('staff.edit_book', book_id=book.book_id) }}">Edit book &amp; cover <span aria-hidden="true">&#8594;</span></a>{% if book.is_active %}<a class="text-link" href="{{ url_for('books.detail', book_id=book.book_id) }}">View customer page</a>{% endif %}</div></div></article>
+</section>
+{% endblock %}

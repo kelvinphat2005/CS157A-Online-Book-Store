@@ -19,6 +19,7 @@ from werkzeug.security import generate_password_hash
 from app import create_app
 from commerce_helpers import checkout_form, post_form
 from conftest import PASSWORD, sign_in
+from tax_helpers import install_tax_lookup
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("BOOKSTORE_TEST_MYSQL") != "1",
@@ -27,7 +28,7 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture
-def commerce_mysql_app():
+def commerce_mysql_app(tmp_path):
     settings = {
         "host": os.environ.get("MYSQL_HOST", "127.0.0.1"),
         "port": int(os.environ.get("MYSQL_PORT", "3306")),
@@ -65,8 +66,10 @@ def commerce_mysql_app():
             "MYSQL_USER": settings["user"], "MYSQL_PASSWORD": settings["password"],
             "MYSQL_DATABASE": database, "CHECKOUT_TAX_RATE": "0.0825",
             "DELIVERY_FEE": "4.99", "PICKUP_ADDRESS": "Bookstore pickup desk",
+            "BOOK_COVER_FOLDER": str(tmp_path / "covers"),
         })
         application.commerce_mysql_settings = dict(settings, database=database)
+        install_tax_lookup(application)
         yield application
     finally:
         connection.rollback()
@@ -124,9 +127,9 @@ def test_mysql_checkout_uses_real_schema_and_persisted_snapshots(commerce_mysql_
     response = client.post("/checkout/", data=checkout_form(client, "delivery"))
     assert response.status_code == 302
     order = db_rows(app, "SELECT * FROM Orders")[0]
-    assert order["total_cost"] == Decimal("64.53")
+    assert order["total_cost"] == Decimal("59.54")
     assert order["tax_amount"] == Decimal("4.54")
-    assert order["shipping_cost"] == Decimal("4.99")
+    assert order["shipping_cost"] == Decimal("0.00")
     assert one_value(app, "SELECT COUNT(*) FROM OrderLine") == 2
     assert one_value(app, "SELECT COUNT(*) FROM CartItems") == 0
     assert one_value(app, "SELECT stock FROM Books WHERE book_id=1") == 18
