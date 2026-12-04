@@ -1,4 +1,3 @@
-"""Deterministic CDTFA-shaped responses for tests that do not exercise HTTP."""
 from decimal import Decimal
 
 

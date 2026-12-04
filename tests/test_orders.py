@@ -1,4 +1,3 @@
-"""Customers own their orders; staff transitions and cancellation preserve stock."""
 import pytest
 
 from commerce_helpers import execute, post_form, scalar, seed_order

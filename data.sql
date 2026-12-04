@@ -15,7 +15,6 @@ INSERT INTO Authors(author_id, name) VALUES
 (14, 'Mark Graham'),
 (15, 'Graham Robson');
 
-
 INSERT INTO Books (book_id, title, publisher, price, summary, stock, is_active, author_id) VALUES
 (1, 'Whispers of the Wicked Saints', 'iUniverse', 10.95, 'Julia Thomas finds her life spinning out of control after the death of her husband, Richard.', 20, True, 1),
 (2, 'The Church of Christ: A Biblical Ecclesiology for Today', 'Wm. B. Eerdmans Publishing', 25.97,'Respected biblical scholar Everett Ferguson presents a genuine biblical theology of the church.', 12, TRUE, 2),
@@ -32,7 +31,6 @@ INSERT INTO Books (book_id, title, publisher, price, summary, stock, is_active, 
 (13, 'The Impatient Gardener''s Lawn Book', 'Random House Digital, Inc.', 12.95, 'Explains how to grow a green, beautiful lawn and offers advice on fertilizers, watering, and lawn diseases.', 40, TRUE, 13),
 (14, 'Josef Fuchs on Natural Law (Moral Traditions series)', 'Georgetown University Press', 48.82, 'This is the first full-length analysis of Fuchs''s efforts to reconstruct Roman Catholic natural law theory.', 6, TRUE, 14),
 (15, 'Audi Quattro: The Complete Story', 'Veloce Publishing Ltd', 37.95, 'The Audi Quattro was the world''s first successful four-wheel-drive rally car.', 11, TRUE, 15);
-
 
 INSERT INTO Members (member_id, name, email, password_hash, role) VALUES
 (1, 'Nishan Bhattarai', 'nishan.bhattarai@sjsu.edu', 'scrypt:32768:8:1$LumtRDNYE08b8p7j$eaa86a9f0e52fd33a40aa30ee6d3afc536eb1bb75328cfb8830a4a0f48557f169376b7eb0a9a7209d624991fc8cee5fe9ed8ac890d1cbd9d573f2a3105584371', 'admin'),
@@ -51,7 +49,6 @@ INSERT INTO Members (member_id, name, email, password_hash, role) VALUES
 (14, 'Gerard Martin', 'gerard.martin@example.com', 'scrypt:32768:8:1$OSjmPBDpAECVRjg9$c12fc321fd87ec41800d7e7b302fb67d2ea4bff69c50c0a6f4947aee66622ccf88481a9c9318216ad2166d9c0077094381283563771844d2e1710bfba2caf1e9', 'customer'),
 (15, 'Pau Cubarsi', 'pau.cubarsi@example.com', 'scrypt:32768:8:1$OSjmPBDpAECVRjg9$c12fc321fd87ec41800d7e7b302fb67d2ea4bff69c50c0a6f4947aee66622ccf88481a9c9318216ad2166d9c0077094381283563771844d2e1710bfba2caf1e9', 'customer');
 
-
 INSERT INTO Orders (order_id, member_id, fulfillment_type, fulfillment_address, total_cost, status) VALUES
 (1, 4, 'delivery', '123 Main St, San Jose, CA 95112', 21.90, 'delivered'),
 (2, 5, 'pickup', 'Store pickup at 1 Washington Sq, San Jose, CA 95192', 13.95, 'picked_up'),
@@ -68,8 +65,6 @@ INSERT INTO Orders (order_id, member_id, fulfillment_type, fulfillment_address, 
 (13, 4, 'delivery','123 Main St, San Jose, CA 95112', 14.95, 'delivered'),
 (14, 5, 'delivery', '45 Oak Ave, Santa Clara, CA 95050', 48.82, 'pending'),
 (15, 6, 'pickup', 'Store pickup at 1 Washington Sq, San Jose, CA 95192', 76.94, 'picked_up');
-
-
 
 INSERT INTO OrderLine(order_id, book_id, quantity, price) VALUES
 (1, 1, 2, 10.95),
@@ -105,11 +100,7 @@ INSERT INTO Reviews(review_id, book_id, member_id, rating, review_text) VALUES
 (14, 14, 5, 5, 'What a wonderful book! As an interested layperson with no background in philosophy or ethics, I''ve been trying to answer the question "What, exactly, does it mean to live a moral (Christian) life?". While this clear and highly readable book isn''t meant to give superficially pat answers of the Chicken-Soup-for-the-Soul genre, its thorough explaination and assessment of the dramatic changes of thought of one of the most influential Christian theologians of our time allowed me to understand why Roman Cathohlics currently believe what they (we) beieve and how they got there. This book, while not taking sides, gave me the background to think more productively and clearly about my question.'),
 (15, 15, 7, 5, 'It was encouraging to find a book dedicated solely to the Audi Quattro in the first place-- but then reading and looking at the photos inside encouraged me to write my brief words of praise here. And just wait until you see some of the older Quattros pictured in this book... The Audi Quattro has finally been given the time in research and documentation that VWs have had for years, and now, hopefully, we will see more interest taken and given within the auto restoration world in these fun-to-drive and collectible cars. Now if Meredith would just turn his talents to the Saab 900...(or has he and I simply don''t know!?!)');
 
-
-
-
--- Demo saved carts: 15 non-NULL rows for the seventh table.
--- Carts do not reserve stock; checkout verifies and reserves it transactionally.
+-- Sample saved carts; stock is reserved only at checkout.
 INSERT INTO CartItems(member_id, book_id, quantity) VALUES
 (4, 1, 1),
 (5, 2, 1),

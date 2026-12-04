@@ -1,4 +1,3 @@
-"""Member cart pages and SQL-backed cart changes."""
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 from mysql.connector import Error
 

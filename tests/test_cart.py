@@ -1,4 +1,3 @@
-"""Persistent per-member cart behavior, stock validation and form protection."""
 import pytest
 from mysql.connector import Error
 

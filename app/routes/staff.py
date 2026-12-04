@@ -1,4 +1,3 @@
-"""Admin-only inventory, book forms, and availability controls."""
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from mysql.connector import Error
 
@@ -138,7 +137,7 @@ def edit_book(book_id):
 @bp.route("/books/<int:book_id>/update", methods=["POST"])
 @admin_required
 def update_book(book_id):
-    """Keep the team's quick form, with validation and stale-form checks."""
+    """Update stock and price from the inventory table."""
     validate_csrf()
     values, errors = staff_books.validate_values(request.form, quick=True)
     status = 400

@@ -1,9 +1,3 @@
-"""Writing and deleting reviews from the book detail page.
-
-Test data (conftest.py): the customer (member 1) has reviewed books 1 and 2,
-the admin (member 2) has reviewed book 1, and book 4 has no reviews.
-Book 3 is inactive.
-"""
 import sqlite3
 
 from conftest import sign_in, token

@@ -1,4 +1,3 @@
-"""Public book catalog: browse, search, sort, and view one book with its reviews."""
 from flask import Blueprint, abort, current_app, render_template, request, session
 from mysql.connector import Error
 
@@ -6,7 +5,7 @@ from ..db import get_db
 
 bp = Blueprint("books", __name__, url_prefix="/books")
 
-# ORDER BY cannot be a %s parameter, so only these fixed clauses are ever used.
+# Only allow these sort expressions in ORDER BY.
 SORTS = {
     "title": ("Title (A-Z)", "b.title ASC"),
     "price_low": ("Price: low to high", "b.price ASC, b.title ASC"),
@@ -18,7 +17,7 @@ MAX_QUERY_LENGTH = 100
 
 
 def _like_pattern(text):
-    """Match text anywhere, treating % and _ typed by the user as plain characters."""
+    """Escape LIKE wildcards in search text."""
     escaped = text.replace("!", "!!").replace("%", "!%").replace("_", "!_")
     return "%" + escaped + "%"
 
@@ -49,7 +48,7 @@ def index():
     """
     params = []
     if q:
-        # '!' is the escape character because it means the same thing in MySQL and SQLite.
+        # Use ! to escape LIKE wildcards.
         sql += " AND (b.title LIKE %s ESCAPE '!' OR a.name LIKE %s ESCAPE '!')"
         pattern = _like_pattern(q)
         params += [pattern, pattern]
@@ -96,7 +95,7 @@ def detail(book_id):
             """,
             (book_id,),
         )
-        # The signed-in member's own review goes in the review box at the top.
+        # Put the member's existing review in the form.
         my_review = next(
             (r for r in reviews if r["member_id"] == session.get("member_id")), None
         )

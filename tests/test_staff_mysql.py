@@ -1,8 +1,3 @@
-"""Staff persistence, transactions, and races against a real MySQL server.
-
-Opt in with BOOKSTORE_TEST_MYSQL=1. Each test creates and removes only its own
-random bookstore_staff_test_* database; the configured project database is unused.
-"""
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 import os

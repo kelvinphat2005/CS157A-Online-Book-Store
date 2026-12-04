@@ -1,4 +1,3 @@
-"""Cover upload workflows, decoded-image validation, and file/SQL consistency."""
 from io import BytesIO
 from pathlib import Path
 import re

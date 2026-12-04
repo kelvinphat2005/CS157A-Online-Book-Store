@@ -1,4 +1,3 @@
-"""Book-management rules and direct SQL for the staff workspace."""
 from contextlib import contextmanager
 from decimal import Decimal
 from hashlib import sha256
@@ -37,7 +36,7 @@ def values_for(book):
 
 
 def validate_values(form, quick=False):
-    """Keep invalid input for the form, and normalize valid numbers before SQL."""
+    """Validate fields and keep invalid input for redisplay."""
     fields = ("stock", "price") if quick else (*EDIT_FIELDS, "new_author")
     values = {key: form.get(key, "").strip() for key in fields}
     errors = {}
@@ -47,8 +46,7 @@ def validate_values(form, quick=False):
     else:
         values["stock"] = str(int(stock))
 
-    # Plain decimals with at most two places fit MySQL DECIMAL(10, 2).
-    # Refuse NaN, infinity, exponents, and silent cent rounding.
+    # Require a plain price with no more than two decimal places.
     if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,2})?", values["price"]):
         errors["price"] = "Use a price from 0 to 99999999.99, with at most two decimal places."
     else:
@@ -159,7 +157,7 @@ def _transaction():
 
 
 def _locked_book(cursor, book_id, revision):
-    # Lock Books alone, just as checkout does, before comparing the form's copy.
+    # Check the current row while holding the inventory lock.
     cursor.execute(f"SELECT {BOOK_COLUMNS} FROM Books WHERE book_id = %s FOR UPDATE", (book_id,))
     book = cursor.fetchone()
     if not book:
@@ -228,7 +226,7 @@ def update_book(book_id, values, revision, quick=False, cover=None, remove_cover
         book_covers.discard(filename)
         raise
     if old_filename and (cover or remove_cover):
-        # Cleanup happens only after commit; a failed save retains the previous cover.
+        # Remove the old cover only after the database save succeeds.
         try:
             if not _fetch("SELECT book_id FROM Books WHERE cover_filename = %s LIMIT 1", (old_filename,)):
                 book_covers.discard(old_filename)

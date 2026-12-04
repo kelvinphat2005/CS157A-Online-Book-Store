@@ -1,4 +1,3 @@
-"""Kelvin's Flask-session authentication, connected to Andy's form pages."""
 from functools import wraps
 import re
 from urllib.parse import urlsplit
@@ -17,12 +16,11 @@ bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 
 def _destination():
-    """Choose the landing page using the role saved by a successful login."""
     return url_for("staff.index" if session.get("role") == "admin" else "index")
 
 
 def _safe_next(value):
-    """Only return local absolute paths; never redirect to another website."""
+    """Allow redirects only to local paths."""
     if not value or not value.startswith("/") or value.startswith("//"):
         return ""
     if "\\" in value or any(ord(char) < 32 or ord(char) == 127 for char in value):
@@ -36,7 +34,6 @@ def _safe_next(value):
 
 
 def login_required(view):
-    """Protect the route itself, including requests made by typing its URL."""
     @wraps(view)
     def wrapped(*args, **kwargs):
         if "member_id" not in session:
@@ -58,7 +55,6 @@ def admin_required(view):
 
 @bp.before_request
 def protect_auth_forms():
-    # All three forms (including logout) must come from this browser session.
     if request.method == "POST":
         validate_csrf()
 
@@ -89,7 +85,6 @@ def login():
             cursor = None
             try:
                 cursor = get_db().cursor(dictionary=True)
-                # Keep Kelvin's parameterized SQL and existing Members schema.
                 cursor.execute(
                     "SELECT member_id, name, password_hash, role FROM Members WHERE email = %s",
                     (email,),
@@ -99,7 +94,7 @@ def login():
                     errors["form"] = "Invalid email or password."
                     status = 401
                 else:
-                    # Discard old session values and rotate the CSRF token at login.
+                    # Clear the old session before storing the logged-in member.
                     session.clear()
                     session["member_id"] = member["member_id"]
                     session["name"] = member["name"]
@@ -155,7 +150,7 @@ def register():
                     errors["email"] = "An account with this email already exists. Try signing in."
                     status = 409
                 else:
-                    # Public registration always creates a customer; ignore any submitted role.
+                    # The database default keeps public signups as customers.
                     cursor.execute(
                         "INSERT INTO Members(name, email, password_hash) VALUES (%s, %s, %s)",
                         (name, email, generate_password_hash(password)),
@@ -166,7 +161,7 @@ def register():
             except IntegrityError as error:
                 if connection is not None:
                     connection.rollback()
-                # Handle a second signup that wins a concurrent email check.
+                # The unique email constraint also catches simultaneous signups.
                 if error.errno == 1062:
                     errors["email"] = "An account with this email already exists. Try signing in."
                     status = 409
@@ -184,7 +179,6 @@ def register():
                 if cursor is not None:
                     cursor.close()
 
-    # Passwords are deliberately never passed back to the template.
     return render_template("auth/register.html", errors=errors, name=name, email=email), status
 
 

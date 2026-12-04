@@ -1,4 +1,3 @@
-"""Validated cover files; MySQL stores only their generated filenames."""
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -55,7 +54,7 @@ def prepare(file):
             else:
                 normalized = image.convert("RGB")
             output = BytesIO()
-            # Re-encoding strips the original filename, EXIF, and embedded payloads.
+            # Save a new JPEG without the original metadata.
             normalized.save(output, format="JPEG", quality=88, optimize=True)
     except CoverError:
         raise

@@ -1,4 +1,3 @@
-"""San Jose tax, taxable bookstore delivery, and the strict over-$30 offer."""
 from decimal import Decimal
 import json
 from unittest.mock import MagicMock
