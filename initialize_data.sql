@@ -1,3 +1,7 @@
+-- Initial sample records for a newly created schema. Run create_schema.sql first.
+-- Existing working databases should use upgrades, not this seed file.
+
+-- Authors
 INSERT INTO Authors(author_id, name) VALUES
 (1, 'Veronica Haddon'),
 (2, 'Everett Ferguson'),
@@ -15,6 +19,7 @@ INSERT INTO Authors(author_id, name) VALUES
 (14, 'Mark Graham'),
 (15, 'Graham Robson');
 
+-- Books
 INSERT INTO Books (book_id, title, publisher, price, summary, stock, is_active, author_id) VALUES
 (1, 'Whispers of the Wicked Saints', 'iUniverse', 10.95, 'Julia Thomas finds her life spinning out of control after the death of her husband, Richard.', 20, True, 1),
 (2, 'The Church of Christ: A Biblical Ecclesiology for Today', 'Wm. B. Eerdmans Publishing', 25.97,'Respected biblical scholar Everett Ferguson presents a genuine biblical theology of the church.', 12, TRUE, 2),
@@ -32,6 +37,7 @@ INSERT INTO Books (book_id, title, publisher, price, summary, stock, is_active, 
 (14, 'Josef Fuchs on Natural Law (Moral Traditions series)', 'Georgetown University Press', 48.82, 'This is the first full-length analysis of Fuchs''s efforts to reconstruct Roman Catholic natural law theory.', 6, TRUE, 14),
 (15, 'Audi Quattro: The Complete Story', 'Veloce Publishing Ltd', 37.95, 'The Audi Quattro was the world''s first successful four-wheel-drive rally car.', 11, TRUE, 15);
 
+-- Customer and staff accounts
 INSERT INTO Members (member_id, name, email, password_hash, role) VALUES
 (1, 'Nishan Bhattarai', 'nishan.bhattarai@sjsu.edu', 'scrypt:32768:8:1$LumtRDNYE08b8p7j$eaa86a9f0e52fd33a40aa30ee6d3afc536eb1bb75328cfb8830a4a0f48557f169376b7eb0a9a7209d624991fc8cee5fe9ed8ac890d1cbd9d573f2a3105584371', 'admin'),
 (2, 'Kelvin Phat', 'kelvin.phat@sjsu.edu', 'scrypt:32768:8:1$LumtRDNYE08b8p7j$eaa86a9f0e52fd33a40aa30ee6d3afc536eb1bb75328cfb8830a4a0f48557f169376b7eb0a9a7209d624991fc8cee5fe9ed8ac890d1cbd9d573f2a3105584371', 'admin'),
@@ -49,23 +55,26 @@ INSERT INTO Members (member_id, name, email, password_hash, role) VALUES
 (14, 'Gerard Martin', 'gerard.martin@example.com', 'scrypt:32768:8:1$OSjmPBDpAECVRjg9$c12fc321fd87ec41800d7e7b302fb67d2ea4bff69c50c0a6f4947aee66622ccf88481a9c9318216ad2166d9c0077094381283563771844d2e1710bfba2caf1e9', 'customer'),
 (15, 'Pau Cubarsi', 'pau.cubarsi@example.com', 'scrypt:32768:8:1$OSjmPBDpAECVRjg9$c12fc321fd87ec41800d7e7b302fb67d2ea4bff69c50c0a6f4947aee66622ccf88481a9c9318216ad2166d9c0077094381283563771844d2e1710bfba2caf1e9', 'customer');
 
-INSERT INTO Orders (order_id, member_id, fulfillment_type, fulfillment_address, total_cost, status) VALUES
-(1, 4, 'delivery', '123 Main St, San Jose, CA 95112', 21.90, 'delivered'),
-(2, 5, 'pickup', 'Store pickup at 1 Washington Sq, San Jose, CA 95192', 13.95, 'picked_up'),
-(3, 6, 'delivery', '789 Pine Rd, Sunnyvale, CA 94086', 21.95, 'shipped'),
-(4, 7, 'delivery', '12 Elm St, Cupertino, CA 95014', 37.95, 'pending'),
-(5, 8, 'pickup', 'Store pickup at 1 Washington Sq, San Jose, CA 95192', 39.54, 'picked_up'),
-(6, 9, 'delivery', '300 Market St, San Francisco, CA 94105', 23.00, 'delivered'),
-(7, 10, 'delivery', '56 Cedar Ln, Milpitas, CA 95035', 39.57, 'shipped'),
-(8, 11, 'pickup', 'Store pickup at 1 Washington Sq, San Jose, CA 95192', 25.97, 'pending'),
-(9, 12, 'delivery', '901 Lake Dr, Fremont, CA 94536', 25.90, 'delivered'),
-(10, 13, 'delivery', '22 Hill St, Palo Alto, CA 94301', 34.95, 'cancelled'),
-(11, 14, 'pickup', 'Store pickup at 1 Washington Sq, San Jose, CA 95192', 30.00, 'picked_up'),
-(12, 15, 'delivery', '18 River Rd, Mountain View, CA 94040', 22.95, 'shipped'),
-(13, 4, 'delivery','123 Main St, San Jose, CA 95112', 14.95, 'delivered'),
-(14, 5, 'delivery', '45 Oak Ave, Santa Clara, CA 95050', 48.82, 'pending'),
-(15, 6, 'pickup', 'Store pickup at 1 Washington Sq, San Jose, CA 95192', 76.94, 'picked_up');
+-- Sample receipts use the current San Jose tax and delivery policy.
+INSERT INTO Orders (order_id, member_id, fulfillment_type, fulfillment_address, total_cost, status,
+                    tax_amount, shipping_cost, checkout_token, tax_rate, tax_jurisdiction, taxable_delivery) VALUES
+(1, 4, 'delivery', '123 Main St, San Jose, CA 95112', 35.09, 'delivered', 3.19, 10.00, 'e163de0859a417a860000613f6d1063ed335878e93b1cba8fe4fc3fbaa12d8b5', 0.10000, 'San Jose, CA', TRUE),
+(2, 5, 'pickup', 'Store pickup at 1 Washington Sq, San Jose, CA 95192', 15.35, 'picked_up', 1.40, 0.00, '22cb9a2ef51048b0a1650c85a2e8dffc2513d87c444ed265fd6fb3ebd54b3d22', 0.10000, 'San Jose, CA', FALSE),
+(3, 6, 'delivery', '789 Pine Rd, San Jose, CA 95112', 35.15, 'shipped', 3.20, 10.00, '165f5d93818f39a926311ec9a85b2ffa277158efb189969565b61f240542706b', 0.10000, 'San Jose, CA', TRUE),
+(4, 7, 'delivery', '12 Elm St, San Jose, CA 95112', 41.75, 'pending', 3.80, 0.00, '7a4a4168473d0b568213a5b0b69ea8b461060719afb793d7188d85b98bc0f9b0', 0.10000, 'San Jose, CA', FALSE),
+(5, 8, 'pickup', 'Store pickup at 1 Washington Sq, San Jose, CA 95192', 43.49, 'picked_up', 3.95, 0.00, 'c87a1438bbf7444782b7353decdaa66df027e017bc5b7b105a629cf06ca8f96d', 0.10000, 'San Jose, CA', FALSE),
+(6, 9, 'delivery', '300 Market St, San Jose, CA 95112', 36.30, 'delivered', 3.30, 10.00, '03e5490196879d8d130fa8910e9ae29f09fe451785b27c547ad3cbb0edde0d4c', 0.10000, 'San Jose, CA', TRUE),
+(7, 10, 'delivery', '56 Cedar Ln, San Jose, CA 95112', 43.53, 'shipped', 3.96, 0.00, '6c7fa102a5573c683a010a29cc9ce82fb27307ea5a91714c1f9ec5dff932cdd2', 0.10000, 'San Jose, CA', FALSE),
+(8, 11, 'pickup', 'Store pickup at 1 Washington Sq, San Jose, CA 95192', 28.57, 'pending', 2.60, 0.00, '077208032d16f5cf8eab93d96881d783347cae2de0d9bde6f500f5f75cd26b98', 0.10000, 'San Jose, CA', FALSE),
+(9, 12, 'delivery', '901 Lake Dr, San Jose, CA 95112', 39.49, 'delivered', 3.59, 10.00, '57f3212bf58ba298a8ddebadee7d69a14aa96a6324abddcc674cf3215d0773d8', 0.10000, 'San Jose, CA', TRUE),
+(10, 13, 'delivery', '22 Hill St, San Jose, CA 95112', 38.45, 'cancelled', 3.50, 0.00, 'a909cdb05ba66f47375e2a25f520932d3863f92cd74dc65a4fc70e6013992e36', 0.10000, 'San Jose, CA', FALSE),
+(11, 14, 'pickup', 'Store pickup at 1 Washington Sq, San Jose, CA 95192', 33.00, 'picked_up', 3.00, 0.00, '91e1ed5f9648e35f108591f43aa3bc5ac8a4ca764c970ae5b528a53a543a2806', 0.10000, 'San Jose, CA', FALSE),
+(12, 15, 'delivery', '18 River Rd, San Jose, CA 95112', 36.25, 'shipped', 3.30, 10.00, '6a8e182650000c2997e9ee776328db77828ee4b72d5dc7966ff6f2f8b00e293e', 0.10000, 'San Jose, CA', TRUE),
+(13, 4, 'delivery', '123 Main St, San Jose, CA 95112', 27.45, 'delivered', 2.50, 10.00, 'ae335b6cf861502ffd079db3e54577efc2928240d6ec221eea7f6b231560ef41', 0.10000, 'San Jose, CA', TRUE),
+(14, 5, 'delivery', '45 Oak Ave, San Jose, CA 95112', 53.70, 'pending', 4.88, 0.00, '79327e836a41d1c996ecfd7eb908d96fbb94599094e904baf308925518b4c383', 0.10000, 'San Jose, CA', FALSE),
+(15, 6, 'pickup', 'Store pickup at 1 Washington Sq, San Jose, CA 95192', 84.63, 'picked_up', 7.69, 0.00, 'd85c6d252bfbfb1c12a0ea1f234fe457bbdd1886398a7152b599ef720b1c3084', 0.10000, 'San Jose, CA', FALSE);
 
+-- Books purchased in each sample order
 INSERT INTO OrderLine(order_id, book_id, quantity, price) VALUES
 (1, 1, 2, 10.95),
 (2, 3, 1, 13.95),
@@ -83,6 +92,7 @@ INSERT INTO OrderLine(order_id, book_id, quantity, price) VALUES
 (14, 14, 1, 48.82),
 (15, 4, 1, 76.94);
 
+-- Customer ratings and reviews
 INSERT INTO Reviews(review_id, book_id, member_id, rating, review_text) VALUES
 (1, 1, 4, 1, 'I bought this book because I read some glowing praise on an online library site. Unfortunately, I was deeply disappointed by page three. I always buy books in the hope and expectation of having an enjoyable read, not to criticise. However, this book is in urgent need of good editing -- though quite possibly editing alone wouldn''t save it. Examples: a bed squeaks slightly and sharply in the same sentence; a nightgown hangs freely over her girlish figure and olive colored complexion; coffee aromas huddle; rumbling clouds huddle (as well as the coffee?); she prepared to sip her coffee beneath the wrath of God... cuddled within the arms of a strong breeze; (the wrath of God is a breeze?); the Columbian (stet) coffee aroma danced beneath her sculpted tan nose; the coffee bean fragrance tangoed within her body; she placed her thick pink lips against the warm cup;... and so on, all by page three. It is quite possible that the storyline is deeply moving. I''ll never know because I can''t bring myself to continue. Sorry.'),
 (2, 2, 11, 5, 'With the publication of Everett Ferguson''s book on ecclesiology, another milestone has been reached in the scholarly presentation of the distinctive theological perspective of Churches of Christ. The book is divided into six chapters, each roughly sixty to seventy pages in length. Within each chapter, Ferguson neatly and systematically outlines his thoughts and arguments. The first chapter, entitled "The People and the Messiah: History and Eschatology," deals mainly with background issues. It examines the Old Testament teaching on the importance of covenant and the meaning of the phrase "kingdom of God" in its relationship to an and distinction from the church. Ferguson enters into the New Testament and ecclesiology proper via a consideration of Jesus as Messiah, including a careful exegesis of Matt. 16:13-23, where he concludes that the "rock" of Matt. 16:18 is not Peter, but the fact of Jesus'' Messiahship. Ferguson''s analysis of Matt. 16:13-23 is insightful and carefully articulated. Within this section, he gives attention to "the gates of Hades will not prevail" and concludes with some interesting yet encouraging insight. In the second chapter, "The Church and Her Lord: The Nature of the Church," Ferguson deals with and focuses on three images, "people of God," "body of Christ," and "community of the Spirit." A peculiar feature in this chapter is placing the discussion of the word ekklesia last rather than first. The latter would seem more appropriate and would seem to set the stage for the chapter, especially for a work of biblical ecclesiology. This great section will open the eyes of the reader and renew his focus of church. That is to say, this chapter correctly puts Christ as the head of the church and gives Him His appropriate place. The third chapter concentrates on, "The Church and Her Savior: Salvation and Church Membership." Essentially this section covers soteriology, which determines ecclesiology, but it is not ecclesiology itself. His full treatment of the nature of sin, the meaning of the cross, and the human response to God''s saving work is only loosely linked to his topic of ecclesiology. This is not to say that this section is uninteresting or uninformative because it is quite helpful for a fuller understanding of these matters. Far more important is the content of Ferguson''s soteriology. Ferguson is strong when it comes to the necessity of baptism. A few statements will give the reader an idea of his position: "Baptism is the time at which one is incorporated into Christ and so becomes a child of God" (pg. 170); "Baptism is a `calling on the name'' of the Lord" (pg. 180); and, "Baptism is the appointed time at which God pronounces forgiveness" (pg. 183). He concludes: There must be an objective necessity about baptism, or New Testament writers could not speak of baptism in the way they do" (pg. 185). How refreshing! In our world of relativity and ecumenism, people need to hear Ferguson''s words, especially those in Churches of Christ. The last three chapters move into a more familiar territory for a treatise on the church. Chapter four, "The Church and Her High Priest: Worship and Assembly" is a great section for anyone interested in the dynamics of worship. Here, Ferguson begins with a type of etymology as a way of introduction, concentrating on both the Greek and English words. This introduction to the subject sets the stage for the entire chapter. Worship is a hot topic today, thus chapter four is rather applicable for our day with all the differing views. This section is multitudinously faceted and exhaustive. "The Church and Her Bishop: The Continuing Ministry" is appropriately the title for the fifth chapter. In this section, Ferguson again touches on some hot topics in the church. It is unfortunate however that he only briefly deals with the debates on miraculous gifts and women''s roles. Ferguson advocates a cessasionist position on miraculous gifts and a complementarian position on women''s roles, but leaves the reader thirsting for more information and a more comprehensive treatment of the issues. In a day where these two in particular issues are so widely discussed and debated, one would think that they might have received a little concentration. Again, this is not to eradicate what was accomplished in this chapter because it was insightful and obliging, especially given the fact that his discussion on deaconesses was amazingly insightful and well balanced. In chapter six Ferguson adequately covers, "The Church and Her Teacher: The New Way of Life." In this section, he includes an unusually prominent consideration of ethics and a very healthy discussion of the importance of Christian fellowship and its concomitant, church discipline. One last thing that must be mentioned about this chapter is Ferguson''s section on unity. Although this section is brief, it is significant and insightful. Ferguson lays out the various aspects of unity and does so in just a few short pages. It serves as an excellent conclusion to a monumental work. Of course, any reader is free to take issue with some of Ferguson''s conclusions. For example, the distinction that is made between the temporary and permanent endowments of the Spirit still awaits additional clarification, and there will be those who will score Ferguson, despite his disclaimer, for his synchronic rather than diachronic approach to the New Testament writings. This is a courageous book. Its Reformed-Restorationist slant that the proper doctrine of the church entails a return to the faith and practice of the apostolic church is unmistakable. There are numerous nuggets of exegesis and important points of emphases that make this book worth reading. It is astounding that Ferguson deals with so many facets of ecclesiology in a one-volume work. Not only that, but he also includes a helpful subject index as well as a number of bibliographies. Just a glance at his copious footnotes and it is clear that this book is well researched and well documented. This book should be one that every minister, church leader, and ministry student is required to read and ponder.'),

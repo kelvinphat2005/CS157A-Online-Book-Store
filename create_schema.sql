@@ -3,6 +3,7 @@
 -- Members + Books -> Reviews.
 
 -- Fresh database setup: recreates the tables below.
+-- Select the target database in Workbench before running this file.
 DROP TABLE IF EXISTS CartItems;
 DROP TABLE IF EXISTS Reviews;
 DROP TABLE IF EXISTS OrderLine;

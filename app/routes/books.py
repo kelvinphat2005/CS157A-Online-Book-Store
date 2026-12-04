@@ -33,6 +33,7 @@ def _fetch_all(sql, params=()):
 
 @bp.route("/")
 def index():
+    """Read active books with their authors and average review ratings."""
     q = request.args.get("q", "").strip()[:MAX_QUERY_LENGTH]
     sort = request.args.get("sort", "title")
     if sort not in SORTS:

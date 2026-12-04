@@ -35,7 +35,7 @@ def commerce_mysql_app(tmp_path):
     cursor.execute(f"CREATE DATABASE {database}")
     cursor.execute(f"USE {database}")
     try:
-        source = (Path(__file__).resolve().parents[1] / "Schema.sql").read_text()
+        source = (Path(__file__).resolve().parents[1] / "create_schema.sql").read_text()
         source = re.sub(r"(?m)^--.*$", "", source)
         for statement in source.split(";"):
             if statement.strip():

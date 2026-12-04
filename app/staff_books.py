@@ -141,6 +141,7 @@ def read_version(token, book_id):
 
 @contextmanager
 def _transaction():
+    """Save book and author changes together, rolling back failed writes."""
     connection = get_db()
     cursor = None
     try:
@@ -186,6 +187,7 @@ def _author_id(cursor, values):
 
 
 def create_book(values, cover=None):
+    """Insert an author if needed, then insert the book and its cover filename."""
     filename = ""
     try:
         with _transaction() as cursor:
@@ -204,6 +206,7 @@ def create_book(values, cover=None):
 
 
 def update_book(book_id, values, revision, quick=False, cover=None, remove_cover=False):
+    """Update the locked book only if the submitted form is still current."""
     filename, old_filename = "", ""
     try:
         with _transaction() as cursor:
@@ -235,6 +238,7 @@ def update_book(book_id, values, revision, quick=False, cover=None, remove_cover
 
 
 def set_active(book_id, active, revision):
+    """Hide or restore a title without deleting orders or reviews."""
     with _transaction() as cursor:
         _locked_book(cursor, book_id, revision)
         cursor.execute("UPDATE Books SET is_active = %s WHERE book_id = %s", (int(active), book_id))

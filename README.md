@@ -18,6 +18,27 @@ The app uses Flask, Jinja templates, HTML/CSS/JavaScript, and MySQL
 Connector/Python. Queries use SQL directly. No Node.js build step is needed.
 MySQL Server must be running; Workbench is the client used to connect to it.
 
+### Database API and SQL
+
+JDBC is the database API for Java. This Python project uses
+`mysql-connector-python` to connect directly to MySQL and execute SQL without
+an ORM, as allowed by the project description.
+
+| Operation | Code |
+| --- | --- |
+| Connect, close, and check database access | `app/db.py` |
+| SELECT books, authors, and review ratings | `app/routes/books.py` |
+| INSERT members and verify stored password hashes | `app/routes/auth.py` |
+| INSERT and DELETE a member's reviews | `app/routes/reviews.py` |
+| INSERT orders; SELECT history; UPDATE stock/status; DELETE cart items | `app/commerce.py` |
+| INSERT/UPDATE books and authors | `app/staff_books.py` |
+| CREATE tables, keys, indexes, and constraints | `create_schema.sql` |
+| INSERT the initial sample records | `initialize_data.sql` |
+
+SQL statements stay beside the functions that execute them. User values are
+bound with `%s` parameters. Sort expressions use a fixed allowlist. Transactions
+commit related changes together and roll back failed purchases or book saves.
+
 ## 1. Install dependencies
 
 Open a terminal in the project folder. On Windows PowerShell:
@@ -39,11 +60,11 @@ CREATE DATABASE IF NOT EXISTS bookstore CHARACTER SET utf8mb4;
 ```
 
 Refresh the Schemas list and double-click `bookstore` to make it the default
-schema. Open and run `Schema.sql`, then open and run `data.sql`.
+schema. Open and run `create_schema.sql`, then open and run `initialize_data.sql`.
 
-`Schema.sql` drops and recreates the project tables. If you already have a
+`create_schema.sql` drops and recreates the project tables. If you already have a
 working database, skip this initialization and use it in the next step.
-`data.sql` supplies 15 sample rows in each of the seven tables; it is not a
+`initialize_data.sql` supplies 15 sample rows in each of the seven tables; it is not a
 repair script for a partially populated database.
 
 ## 3. Set the connection details
@@ -65,6 +86,16 @@ $env:SECRET_KEY = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.t
 Use the MySQL account password, not the password for a bookstore login. Repeat
 the connection settings when opening a new terminal. Keeping the same
 `SECRET_KEY` between server restarts keeps existing login sessions valid.
+
+Check the connection before starting the server or running integration tests:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app wsgi check-db
+```
+
+The check does not add or modify records. Login errors identify the relevant
+MYSQL_* setting without printing the password. Use the same host, port, and
+username as your working Workbench connection.
 
 ## 4. Update the tables and start Flask
 
@@ -180,6 +211,60 @@ finally {
 On macOS/Linux, use `.venv/bin/python -m pytest -q` and set
 `BOOKSTORE_TEST_MYSQL=1` with `export` for the MySQL tests.
 
+## Check the submission data
+
+After loading both SQL files into a fresh database, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app wsgi check-db --require-data
+```
+
+This reads all seven tables and reports the row count and number of rows with
+NULL values in any column. It succeeds only when every table has at least 15
+rows and zero rows with NULL values. It never deletes, repairs, or seeds data.
+An empty cover filename means no image has been uploaded; it is not SQL NULL.
+Sample receipts include their saved tax, delivery fee, rate, and jurisdiction.
+
+Run this check against the database used for the final demonstration/export.
+Normal use can change the counts, especially when checkout clears a saved cart.
+Do not reload the fresh-install scripts over an existing database to fix a low
+count; that would recreate tables or conflict with existing IDs.
+
+## Permissions and file paths
+
+Run commands from the project root. The code has no machine-specific absolute
+paths: templates/static files are located through Flask, and SQL tests locate
+the scripts relative to the repository.
+
+- The MySQL account needs SELECT, INSERT, UPDATE, and DELETE for normal use.
+- Creating/upgrading the schema also needs CREATE, DROP, ALTER, INDEX, and
+  REFERENCES permissions on the selected database.
+- Integration tests additionally need permission to create/drop their temporary
+  databases and create triggers. Use a local development/test account for them.
+- The operating-system user running Flask needs read access to the source and
+  read/write access to the cover folder. Python files are run through the Python
+  interpreter, so they do not require a separate executable permission bit.
+
+By default, Flask uses the absolute location of `instance/book-covers/` inside
+this project for uploaded images. On Windows, the account running Flask should
+have **Modify** permission on that folder. To select another persistent folder,
+set an absolute path before starting Flask, for example:
+
+```powershell
+$env:BOOK_COVER_FOLDER = Join-Path (Get-Location).Path "instance\book-covers"
+New-Item -ItemType Directory -Force -Path $env:BOOK_COVER_FOLDER
+```
+
+On macOS/Linux, the owner needs directory read/write/search permissions:
+
+```bash
+mkdir -p instance/book-covers
+chmod u+rwx instance instance/book-covers
+```
+
+If Flask runs under another OS account, give that account access to the upload
+directory. Keep uploaded image files with the database when moving the app.
+
 ## Project files
 
 | Path | Contents |
@@ -190,8 +275,17 @@ On macOS/Linux, use `.venv/bin/python -m pytest -q` and set
 | `app/*.py` | Database connection, validation, uploads, checkout rules, and schema upgrades |
 | `tests/` | Unit and MySQL integration tests |
 | `docs/` | ER diagram and relational schema/BCNF notes |
-| `Schema.sql`, `data.sql` | Fresh database schema and sample records |
+| `create_schema.sql`, `initialize_data.sql` | Fresh database schema and sample records |
 | `config.py`, `wsgi.py` | Configuration and Flask entry point |
+
+The presentation layer is `app/templates/` and `app/static/`; the application
+layer is the Flask routes and Python modules; the data layer is MySQL. A separate
+frontend/backend directory split is not needed for this server-rendered app.
 
 Database design: [ER diagram](docs/er_diagram.jpg) and
 [relational schema/BCNF notes](docs/relational_schema_bcnf.txt).
+
+Submit this repository or its GitHub link with both named SQL scripts, this
+README, application code, tests, and database design files. Git history records
+the team's progress; local credentials, virtual environments, caches, and
+uploaded customer files are excluded by `.gitignore`.
