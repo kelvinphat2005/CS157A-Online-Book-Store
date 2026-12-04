@@ -95,3 +95,19 @@ See [the setup and feature guide](docs/ANDY_CART_CHECKOUT_ORDERS.md) for Windows
 PowerShell commands, pricing configuration, team integration, and manual checks.
 See [the verification report](docs/ANDY_CART_CHECKOUT_ORDERS_TEST_REPORT.md) for
 automated checks and results.
+
+## Staff book management
+
+Admins can add books with an existing or new author, edit book details, update
+stock/prices, and deactivate/reactivate titles from `/staff/`. Deactivation
+removes a title from sale while preserving orders, reviews, and saved carts.
+The existing customer-order management link remains on the staff dashboard.
+
+Staff forms validate required text, author selection, whole stock quantities,
+and exact two-decimal prices on the server. Signed form versions and MySQL row
+locks prevent an old staff form from overwriting a checkout or another admin's
+inventory changes. This update uses the existing schema and needs no migration.
+
+See [the staff guide](docs/ANDY_STAFF_BOOK_MANAGEMENT.md) for usage and Windows
+test commands, and [the staff test report](docs/ANDY_STAFF_TEST_REPORT.md) for
+verification results.

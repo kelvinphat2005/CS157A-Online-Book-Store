@@ -1,46 +1,56 @@
 {% extends "base.html" %}
 {% block title %}Staff workspace{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/staff.css') }}">{% endblock %}
 {% block content %}
-<section class="container account-page">
+<section class="container account-page staff-page">
   <p class="eyebrow">BEHIND THE BOOKSHELVES</p>
   <div class="page-title-row"><h1>Staff workspace</h1><span class="pill">Admin account</span></div>
-  <p class="page-intro">Welcome back, {{ session.get('name') }}.</p>
-  <p class="book-purchase-prompt"><a class="button" href="{{ url_for('orders.manage') }}">Manage customer orders <span aria-hidden="true">&#8594;</span></a></p>
-  <h2>Inventory</h2>
-  <div style="overflow-x: auto;" role="region" aria-label="Book inventory" tabindex="0">
-  <table class="inventory-table">
-    <thead>
-      <tr>
-        <th>ID</th>
-        <th>Title</th>
-        <th>Author</th>
-        <th>Price</th>
-        <th>Stock</th>
-        <th>Status</th>
-        <th>Update</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for book in books %}
-      <tr>
-        <td>{{ book.book_id }}</td>
-        <td>{{ book.title }}</td>
-        <td>{{ book.author }}</td>
-        <td>${{ book.price }}</td>
-        <td>{{ book.stock }}</td>
-        <td>{% if book.is_active %}Active{% else %}Inactive{% endif %}</td>
-        <td>
-          <form method="post" action="{{ url_for('staff.update_book', book_id=book.book_id)}}" class="inline-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="number" name="stock" value="{{ book.stock }}">
-            <input type="number" name="price" value="{{ book.price }}" step="0.01">
-            <button type="submit" class="button button-small">Save</button>
-          </form>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <p class="page-intro">Welcome back, {{ session.get('name') }}. Keep the shelves ready for their next reader.</p>
+  <div class="staff-toolbar">
+    <a class="button" href="{{ url_for('staff.create_book') }}">Add a book <span aria-hidden="true">&#43;</span></a>
+    <a class="button button-outline" href="{{ url_for('orders.manage') }}">Manage customer orders <span aria-hidden="true">&#8594;</span></a>
   </div>
+  <div class="staff-section-heading"><h2>Inventory</h2><span class="staff-muted">{{ books|length }} {{ 'book' if books|length == 1 else 'books' }}</span></div>
+  <p class="staff-intro">Edit a book's details, adjust its stock and price, or remove it from sale by deactivating it.</p>
+  {% if not books %}
+  <div class="empty-state"><h2>A fresh shelf.</h2><p>Add your first book to get started.</p></div>
+  {% else %}
+  <div class="staff-table-scroll" role="region" aria-label="Book inventory" tabindex="0">
+    <table class="inventory-table staff-table">
+      <caption class="visually-hidden">Books, availability, and inventory controls</caption>
+      <thead><tr><th scope="col">Book</th><th scope="col">Price</th><th scope="col">Stock</th><th scope="col">Status</th><th scope="col">Quick update</th><th scope="col">Manage</th></tr></thead>
+      <tbody>
+        {% for book in books %}
+        <tr id="book-{{ book.book_id }}">
+          <th scope="row"><span class="staff-book-title">{{ book.title }}</span><span class="staff-book-author">{{ book.author }} <span aria-hidden="true">&middot;</span> #{{ book.book_id }}</span></th>
+          <td>${{ '%.2f'|format(book.price) }}</td>
+          <td>{{ book.stock }}</td>
+          <td><span class="staff-badge{% if not book.is_active %} staff-badge-inactive{% endif %}">{{ 'Available' if book.is_active else 'Inactive' }}</span></td>
+          <td>
+            <form method="post" action="{{ url_for('staff.update_book', book_id=book.book_id) }}" class="staff-quick-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="book_token" value="{{ version_token(book) }}">
+              <label>Stock<span class="visually-hidden"> for {{ book.title }}</span><input type="number" name="stock" value="{{ quick_values.get('stock', book.stock) if editing_id == book.book_id else book.stock }}" min="0" max="2147483647" step="1" required></label>
+              <label>Price<span class="visually-hidden"> for {{ book.title }}</span><input type="number" name="price" value="{{ quick_values.get('price', '%.2f'|format(book.price)) if editing_id == book.book_id else '%.2f'|format(book.price) }}" min="0" max="99999999.99" step="0.01" required></label>
+              <button type="submit" class="button button-small">Save</button>
+            </form>
+            {% if editing_id == book.book_id %}{% for message in errors.values() %}<p class="staff-row-error" role="alert">{{ message }}</p>{% endfor %}{% endif %}
+          </td>
+          <td><div class="staff-row-actions">
+            <a class="text-link" href="{{ url_for('staff.edit_book', book_id=book.book_id) }}">Edit details<span class="visually-hidden"> for {{ book.title }}</span></a>
+            <form method="post" action="{{ url_for('staff.set_active', book_id=book.book_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="book_token" value="{{ version_token(book) }}">
+              <input type="hidden" name="is_active" value="{{ '0' if book.is_active else '1' }}">
+              <button type="submit" class="staff-text-button">{{ 'Deactivate' if book.is_active else 'Reactivate' }}<span class="visually-hidden"> {{ book.title }}</span></button>
+            </form>
+          </div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  <p class="staff-footnote">Deactivation preserves order history and reviews. Inactive books stay here until you reactivate them.</p>
 </section>
 {% endblock %}

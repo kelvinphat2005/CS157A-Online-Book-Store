@@ -7,6 +7,7 @@
   <title>{% block title %}Home{% endblock %} · Books, Books &amp; Books</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/commerce.css') }}">
+  {% block styles %}{% endblock %}
   <script src="{{ url_for('static', filename='js/auth.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </head>
@@ -29,7 +30,7 @@
         <a href="{{ url_for('cart.index') }}" {% if request.blueprint in ['cart', 'checkout'] %}aria-current="page"{% endif %}>Cart</a>
         <a href="{{ url_for('orders.index') }}" {% if request.blueprint == 'orders' %}aria-current="page"{% endif %}>My orders</a>
         {% if session.get('role') == 'admin' %}
-        <a href="{{ url_for('staff.index') }}" {% if request.endpoint == 'staff.index' %}aria-current="page"{% endif %}>Staff</a>
+        <a href="{{ url_for('staff.index') }}" {% if request.blueprint == 'staff' %}aria-current="page"{% endif %}>Staff</a>
         {% endif %}
         {% endif %}
       </nav>

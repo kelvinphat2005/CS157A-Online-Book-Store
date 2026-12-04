@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Inventory unavailable{% endblock %}
+{% block content %}
+<section class="container account-page"><p class="eyebrow">STAFF WORKSPACE</p><h1>Inventory is unavailable.</h1><p class="page-intro">We couldn't complete that request. Please try again shortly.</p><p class="book-purchase-prompt"><a class="button" href="{{ url_for('staff.index') }}">Back to inventory</a></p></section>
+{% endblock %}
