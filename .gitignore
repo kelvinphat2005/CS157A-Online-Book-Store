@@ -9,3 +9,5 @@ __pycache__/
 test-results/
 playwright-report/
 instance/
+/START_HERE*.md
+/START HERE*.md

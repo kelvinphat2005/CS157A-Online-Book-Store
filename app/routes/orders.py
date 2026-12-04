@@ -1,4 +1,3 @@
-"""Order history, receipts, cancellation, and staff fulfillment updates."""
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 from mysql.connector import Error
 

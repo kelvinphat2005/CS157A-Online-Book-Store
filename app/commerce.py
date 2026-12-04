@@ -1,4 +1,3 @@
-"""Cart and order business rules using direct, parameterized connector SQL."""
 from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from hashlib import sha256
@@ -95,7 +94,7 @@ def transaction():
 
 
 def lock_member(cursor, member_id):
-    # Every cart/order mutation takes this lock before touching inventory.
+    # Use the same member lock for cart changes and checkout.
     cursor.execute("SELECT member_id FROM Members WHERE member_id = %s FOR UPDATE", (member_id,))
     if cursor.fetchone() is None:
         raise CommerceError("Your member account is unavailable. Please sign in again.", 403)
@@ -139,7 +138,7 @@ def _cart_rows(cursor, member_id, lock=False):
         return cursor.fetchall()
     cursor.execute("SELECT book_id, quantity FROM CartItems WHERE member_id = %s ORDER BY book_id FOR UPDATE", (member_id,))
     entries, rows = cursor.fetchall(), []
-    # Current locking reads and ascending point lookups prevent stale stock/lock inversion.
+    # Lock books in ID order to avoid conflicting checkout locks.
     for entry in entries:
         cursor.execute("""
             SELECT book_id, title, price, stock, is_active, author_id
@@ -217,7 +216,7 @@ def make_quote(member_id, cart, checkout_token=None):
 
 def checkout_values(form, default_type="pickup", validate_address=True):
     kind = form.get("fulfillment_type", default_type)
-    # Browser street-address textareas commonly submit CRLF-separated lines.
+    # Flatten line breaks from the address textarea.
     address = re.sub(r"[\r\n]+", " ", form.get("fulfillment_address", "")).strip()
     city = " ".join(form.get("delivery_city", "" if validate_address else "San Jose").split())
     state = form.get("delivery_state", "" if validate_address else "CA").strip().upper()
@@ -252,8 +251,8 @@ def create_order(member_id, values, checkout_token, quote_token):
     if not re.fullmatch(r"[0-9a-f]{64}", checkout_token or ""):
         raise CommerceError("Reload checkout before placing your order.")
     if values["fulfillment_type"] == "delivery":
-        # Return completed retries even if CDTFA is unavailable. Do the network
-        # lookup before taking inventory locks, then recheck the token under lock.
+        # Return completed orders before calling CDTFA.
+        # Verify the address before locking inventory, then recheck the token.
         with transaction() as (_, cursor):
             cursor.execute("SELECT order_id FROM Orders WHERE member_id = %s AND checkout_token = %s LIMIT 1", (member_id, checkout_token))
             existing = cursor.fetchone()

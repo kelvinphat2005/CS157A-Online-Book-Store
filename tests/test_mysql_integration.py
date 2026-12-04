@@ -1,9 +1,3 @@
-"""Opt-in tests against a running MySQL/MariaDB server and the real connector.
-
-Run with BOOKSTORE_TEST_MYSQL=1 and the MYSQL_* connection variables set.
-The test creates its own random database, imports Schema.sql there, and drops
-only that database when finished. Never reinitializes your bookstore database.
-"""
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -30,7 +24,6 @@ def mysql_app():
         "user": os.environ.get("MYSQL_USER", "root"),
         "password": os.environ.get("MYSQL_PASSWORD", ""),
     }
-    # Generated locally from a fixed prefix and hex UUID, never from user input.
     database = "bookstore_auth_test_" + uuid4().hex
     connection = mysql.connector.connect(**settings)
     cursor = connection.cursor()

@@ -1,4 +1,3 @@
-"""Add commerce storage to an existing database without dropping user records."""
 import click
 from flask import current_app
 from mysql.connector import Error
@@ -21,7 +20,7 @@ CREATE TABLE IF NOT EXISTS CartItems (
 
 
 def upgrade_commerce():
-    """DDL may commit automatically in MySQL; every step is safe to run again."""
+    """Add missing fields; each MySQL DDL step can run again."""
     connection = get_db()
     cursor = connection.cursor(dictionary=True)
     try:
@@ -37,7 +36,7 @@ def upgrade_commerce():
         }
         for column, definition in additions.items():
             if column not in columns:
-                # These identifiers and definitions are fixed code, never form input.
+                # Column names and definitions come from the dictionary above.
                 cursor.execute(f"ALTER TABLE Orders ADD COLUMN {column} {definition}")
         cursor.execute("SHOW INDEX FROM Orders WHERE Key_name = 'ix_orders_checkout'")
         if not cursor.fetchall():
@@ -72,7 +71,7 @@ def upgrade_commerce():
 def init_app(app):
     @app.cli.command("upgrade-commerce")
     def upgrade_command():
-        """Add cover filenames and receipt/tax fields while preserving existing rows."""
+        """Update the database tables without deleting records."""
         try:
             upgrade_commerce()
         except Error as error:

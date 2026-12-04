@@ -2,7 +2,7 @@
 -- Authors -> Books; Members -> Orders; Orders + Books -> OrderLine;
 -- Members + Books -> Reviews.
 
--- drop existing tables so this script can be rerun.
+-- Fresh database setup: recreates the tables below.
 DROP TABLE IF EXISTS CartItems;
 DROP TABLE IF EXISTS Reviews;
 DROP TABLE IF EXISTS OrderLine;
@@ -11,10 +11,7 @@ DROP TABLE IF EXISTS Books;
 DROP TABLE IF EXISTS Members;
 DROP TABLE IF EXISTS Authors;
 
-
--- ============================================================
 -- 1. Authors - Nishan
--- ============================================================
 CREATE TABLE Authors(
     author_id INT NOT NULL AUTO_INCREMENT,
     name VARCHAR(100) NOT NULL,
@@ -22,11 +19,7 @@ CREATE TABLE Authors(
     PRIMARY KEY(author_id)
 );
 
-
-
--- ============================================================
 -- 2. Members - Kelvin
--- ============================================================
 
 CREATE TABLE Members (
     member_id INT NOT NULL AUTO_INCREMENT,
@@ -42,11 +35,7 @@ CREATE TABLE Members (
     CONSTRAINT chk_members_role CHECK (role IN ('customer', 'admin'))
 );
 
-
-
--- ============================================================
 -- 3. Books - Kelvin
--- ============================================================
 
 CREATE TABLE Books (
     book_id INT NOT NULL AUTO_INCREMENT,
@@ -68,11 +57,7 @@ CREATE TABLE Books (
     CONSTRAINT chk_books_price CHECK (price >= 0)
 );
 
-
-
--- ============================================================
 -- 4. Orders - ANDY
--- ============================================================
 
 CREATE TABLE Orders (
     order_id INT NOT NULL AUTO_INCREMENT,
@@ -107,10 +92,7 @@ CREATE TABLE Orders (
     CONSTRAINT chk_orders_shipping_cost CHECK (shipping_cost >= 0)
 ) ENGINE = InnoDB;
 
-
--- ============================================================
 -- 5. OrderLine - ANDY
--- ============================================================
 
 CREATE TABLE OrderLine (
     order_id INT NOT NULL,
@@ -135,10 +117,7 @@ CREATE TABLE OrderLine (
         CHECK (price >= 0)
 ) ENGINE = InnoDB;
 
-
--- ============================================================
 -- 6. Reviews - Nishan
--- ============================================================
 
 CREATE TABLE Reviews (
     review_id INT NOT NULL AUTO_INCREMENT,
@@ -164,10 +143,8 @@ CREATE TABLE Reviews (
         CHECK (rating BETWEEN 1 AND 5)
 );
 
--- ============================================================
 -- 7. CartItems - Andy
--- Saved carts belong to members; adding a book does not reserve stock.
--- ============================================================
+-- Adding a book to a cart does not reserve stock.
 CREATE TABLE CartItems (
     member_id INT NOT NULL,
     book_id INT NOT NULL,

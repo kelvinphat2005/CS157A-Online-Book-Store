@@ -1,4 +1,3 @@
-// Progressive enhancement only: forms and navigation work without JavaScript.
 document.querySelectorAll("[data-password-toggle]").forEach((button) => {
   button.addEventListener("click", () => {
     const input = document.getElementById(button.getAttribute("aria-controls"));

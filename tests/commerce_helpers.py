@@ -1,4 +1,3 @@
-"""HTTP form and SQL assertions shared by the commerce behavior tests."""
 import html
 import re
 import sqlite3

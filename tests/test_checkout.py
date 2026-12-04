@@ -1,4 +1,3 @@
-"""Checkout uses current server prices and commits each purchase atomically."""
 from decimal import Decimal
 import sqlite3
 

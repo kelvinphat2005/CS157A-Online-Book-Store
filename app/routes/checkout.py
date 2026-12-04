@@ -1,4 +1,3 @@
-"""Review server-priced totals and place pickup or delivery orders."""
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from mysql.connector import Error
 

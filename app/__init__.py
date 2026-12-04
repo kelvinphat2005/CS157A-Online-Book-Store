@@ -44,7 +44,7 @@ def create_app(test_config=None):
 
     @app.after_request
     def avoid_cached_account_pages(response):
-        # Signed-out browsers must fetch account pages again rather than cache them.
+        # Refresh account pages after sign-out.
         if response.mimetype == "text/html":
             response.headers["Cache-Control"] = "no-store"
         return response

@@ -1,11 +1,10 @@
-"""Small, dependency-free CSRF helper for this project's HTML forms."""
 from secrets import compare_digest, token_urlsafe
 
 from flask import abort, request, session
 
 
 def csrf_token():
-    """Templates call this to add the current session's hidden form token."""
+    """Return this session's form token."""
     if "_csrf_token" not in session:
         session["_csrf_token"] = token_urlsafe(32)
     return session["_csrf_token"]

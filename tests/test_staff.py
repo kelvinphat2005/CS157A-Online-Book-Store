@@ -1,4 +1,3 @@
-"""Staff workflows, validation, access control, and protection against stale edits."""
 from decimal import Decimal
 import sqlite3
 import time

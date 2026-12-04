@@ -1,4 +1,3 @@
-"""CDTFA address checks for the bookstore's San Jose-only delivery service."""
 from decimal import Decimal, InvalidOperation
 import json
 import re
@@ -35,7 +34,7 @@ def lookup_address(address, city, zipcode):
 
 
 def verify_delivery(values, expected_rate):
-    # The injected callable is for isolated tests; ordinary requests use CDTFA.
+    # Tests replace this lookup with a fixed response.
     lookup = current_app.config.get("DELIVERY_TAX_LOOKUP") or lookup_address
     result = lookup(values["fulfillment_address"], values["delivery_city"], values["delivery_zip"])
     try:

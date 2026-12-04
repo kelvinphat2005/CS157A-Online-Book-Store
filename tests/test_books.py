@@ -1,4 +1,3 @@
-"""Behavior tests for the public book catalog and book detail pages."""
 import re
 
 import pytest

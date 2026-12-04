@@ -1,13 +1,3 @@
-"""Members write and delete their own book reviews from the book detail page.
-
-Reviews are shown by books.detail; these routes only accept the review form's
-POSTs and send the member back to that page. Reviews has UNIQUE(member_id,
-book_id), so each member can review a book once.
-
-TODO: edit route (POST /edit: UPDATE ... WHERE book_id AND member_id).
-Open questions: only members who ordered the book may review it? Can admins
-delete any review?
-"""
 from flask import Blueprint, abort, current_app, flash, redirect, request, session, url_for
 from mysql.connector import Error, IntegrityError
 
@@ -25,8 +15,7 @@ def _back(book_id):
 
 @bp.before_request
 def require_member():
-    # login_required would send them back to this POST-only URL after sign-in,
-    # so return them to the book page instead.
+    # Send readers back to the book page after login.
     book_id = request.view_args["book_id"]
     if "member_id" not in session:
         return redirect(url_for("auth.login", next=url_for("books.detail", book_id=book_id)))
@@ -67,7 +56,7 @@ def create(book_id):
         )
         db.commit()
     except IntegrityError:
-        # Two posts at once can both pass the check above; the UNIQUE key stops the second.
+        # The unique member/book key catches duplicate submissions.
         db.rollback()
         flash("You've already reviewed this book.", "error")
         return _back(book_id)
@@ -88,7 +77,7 @@ def delete(book_id):
     db = get_db()
     cursor = db.cursor(dictionary=True)
     try:
-        # member_id in the WHERE clause means members can only delete their own review.
+        # Include member_id so customers can delete only their own reviews.
         cursor.execute(
             "DELETE FROM Reviews WHERE book_id = %s AND member_id = %s",
             (book_id, session["member_id"]),

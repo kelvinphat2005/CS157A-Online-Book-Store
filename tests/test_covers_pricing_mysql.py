@@ -1,4 +1,3 @@
-"""Real MySQL cover persistence, file rollback, migration, and pricing checks."""
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from io import BytesIO

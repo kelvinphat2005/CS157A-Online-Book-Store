@@ -1,9 +1,3 @@
-"""Isolated behavior tests use real SQL without requiring a local MySQL server.
-
-Only the test connector adapts MySQL syntax to SQLite for fast behavior checks.
-Locking and concurrent transaction behavior are covered separately on real MySQL.
-The application always imports MySQL Connector/Python and stays on MySQL.
-"""
 import re
 import sqlite3
 from decimal import Decimal

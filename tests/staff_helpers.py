@@ -1,4 +1,3 @@
-"""Submit the staff HTML forms in behavior and real-MySQL tests."""
 import re
 
 
