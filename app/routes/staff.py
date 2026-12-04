@@ -1,71 +1,150 @@
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+"""Admin-only inventory, book forms, and availability controls."""
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from mysql.connector import Error
 
-from ..db import get_db
-from .auth import admin_required
+from .. import staff_books
 from ..security import validate_csrf
+from .auth import admin_required
 
 bp = Blueprint("staff", __name__, url_prefix="/staff")
 
-INVENTORY_QUERY = """
-SELECT b.book_id, b.title, a.name AS author, b.price, b.stock, b.is_active
-FROM Books b
-JOIN Authors a ON a.author_id = b.author_id
-ORDER BY b.title
-"""
+
+def _unavailable():
+    return render_template("staff/error.html"), 503
+
+
+def _inventory_page(status=200, errors=None, editing_id=None, quick_values=None):
+    try:
+        books = staff_books.inventory()
+    except Error:
+        current_app.logger.exception("Could not load inventory")
+        return _unavailable()
+    return render_template("staff/index.html", books=books, errors=errors or {},
+                           editing_id=editing_id, quick_values=quick_values or {},
+                           version_token=staff_books.version_token), status
+
+
+def _form_page(values, errors, book=None, status=200):
+    try:
+        authors = staff_books.authors()
+    except Error:
+        current_app.logger.exception("Could not load authors")
+        return _unavailable()
+    return render_template("staff/book_form.html", values=values, errors=errors, book=book,
+                           authors=authors, max_stock=staff_books.MAX_STOCK,
+                           max_summary=staff_books.MAX_SUMMARY,
+                           book_token=staff_books.version_token(book) if book else ""), status
+
 
 @bp.route("/")
 @admin_required
 def index():
-    cursor = get_db().cursor(dictionary=True)
+    return _inventory_page()
+
+
+@bp.route("/books/new", methods=["GET", "POST"])
+@admin_required
+def create_book():
+    values, errors, status = staff_books.blank_values(), {}, 200
+    if request.method == "POST":
+        validate_csrf()
+        values, errors = staff_books.validate_values(request.form)
+        status = 400
+        if not errors:
+            try:
+                staff_books.create_book(values)
+            except staff_books.BookError as error:
+                errors[error.field], status = error.message, error.status
+            except Error:
+                current_app.logger.exception("Could not create book")
+                return _unavailable()
+            else:
+                flash("Book added to inventory.", "success")
+                return redirect(url_for("staff.index"))
+    return _form_page(values, errors, status=status)
+
+
+@bp.route("/books/<int:book_id>/edit", methods=["GET", "POST"])
+@admin_required
+def edit_book(book_id):
+    errors, status, values = {}, 200, None
+    if request.method == "POST":
+        validate_csrf()
+        values, errors = staff_books.validate_values(request.form)
+        status = 400
+        if not errors:
+            try:
+                revision = staff_books.read_version(request.form.get("book_token", ""), book_id)
+                staff_books.update_book(book_id, values, revision)
+            except staff_books.BookError as error:
+                if error.status == 404:
+                    abort(404)
+                errors[error.field], status = error.message, error.status
+            except Error:
+                current_app.logger.exception("Could not update book %s", book_id)
+                return _unavailable()
+            else:
+                flash("Book details saved.", "success")
+                return redirect(url_for("staff.index"))
     try:
-        cursor.execute(INVENTORY_QUERY)
-        books = cursor.fetchall()
+        book = staff_books.get_book(book_id)
+    except staff_books.BookError:
+        abort(404)
     except Error:
-        current_app.logger.exception("Could not load inventory")
-        books = []
-    finally:
-        cursor.close()
-    return render_template("staff/index.html", books=books)
+        current_app.logger.exception("Could not load book %s", book_id)
+        return _unavailable()
+    if values is None:
+        values = staff_books.values_for(book)
+    elif status == 409:
+        current = staff_books.values_for(book)
+        for key in ("stock", "price", "is_active"):
+            values[key] = current[key]
+    return _form_page(values, errors, book, status)
+
 
 @bp.route("/books/<int:book_id>/update", methods=["POST"])
 @admin_required
 def update_book(book_id):
-    """Change one book's stock and price."""
+    """Keep the team's quick form, with validation and stale-form checks."""
     validate_csrf()
-    stock_text = request.form.get("stock", "").strip()
-    price_text = request.form.get("price", "").strip()
+    values, errors = staff_books.validate_values(request.form, quick=True)
+    status = 400
+    if not errors:
+        try:
+            revision = staff_books.read_version(request.form.get("book_token", ""), book_id)
+            staff_books.update_book(book_id, values, revision, quick=True)
+        except staff_books.BookError as error:
+            if error.status == 404:
+                abort(404)
+            errors[error.field], status = error.message, error.status
+            if status == 409:
+                values = {}
+        except Error:
+            current_app.logger.exception("Could not update inventory for book %s", book_id)
+            return _unavailable()
+        else:
+            flash("Stock and price saved.", "success")
+            return redirect(url_for("staff.index"))
+    return _inventory_page(status, errors, book_id, values)
 
+
+@bp.route("/books/<int:book_id>/status", methods=["POST"])
+@admin_required
+def set_active(book_id):
+    validate_csrf()
     try:
-        stock = int(stock_text)
-        price = round(float(price_text), 2)
-    except ValueError:
-        flash("Stock must be a whole number and price must be a number.")
-        return redirect(url_for("staff.index"))
-    if stock<0 or price<0:
-        flash("Stock and price can't be negative.")
-        return redirect(url_for("staff.index"))
-
-    connection = get_db()
-    cursor = connection.cursor()
-    try: 
-        cursor.execute(
-            "UPDATE Books SET stock = %s, price = %s WHERE book_id = %s",
-            (stock, price, book_id),
-        )
-        connection.commit()
-        flash("Book updated")
+        value = request.form.get("is_active", "")
+        if value not in {"0", "1"}:
+            raise staff_books.BookError("Choose Available or Inactive.")
+        revision = staff_books.read_version(request.form.get("book_token", ""), book_id)
+        staff_books.set_active(book_id, value == "1", revision)
+    except staff_books.BookError as error:
+        if error.status == 404:
+            abort(404)
+        return _inventory_page(error.status, {"form": error.message}, book_id)
     except Error:
-        connection.rollback()
-        current_app.logger.exception("Could not update book %s", book_id)
-        flash("Could not update the book. Please try again.")
-    finally:
-        cursor.close()
-
+        current_app.logger.exception("Could not change book availability for %s", book_id)
+        return _unavailable()
+    flash("Book is available in the catalog." if value == "1" else
+          "Book deactivated. Its orders and reviews are preserved.", "success")
     return redirect(url_for("staff.index"))
-
-
-
-
-    
-    

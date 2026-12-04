@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit book' if book else 'Add a book' }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/staff.css') }}">{% endblock %}
+{% macro error(field) %}{% if errors.get(field) %}<p class="field-error" id="{{ field }}-error">{{ errors[field] }}</p>{% endif %}{% endmacro %}
+{% macro attributes(field) %}{% if errors.get(field) %}aria-invalid="true" aria-describedby="{{ field }}-error"{% endif %}{% endmacro %}
+{% block content %}
+<section class="container account-page staff-page">
+  <a class="text-link staff-back" href="{{ url_for('staff.index') }}"><span aria-hidden="true">&#8592;</span> Back to inventory</a>
+  <p class="eyebrow">CURATE THE COLLECTION</p>
+  <div class="page-title-row"><h1>{{ 'Edit book' if book else 'Add a book' }}</h1>{% if book %}<span class="pill">Book #{{ book.book_id }}</span>{% endif %}</div>
+  <p class="page-intro">{{ 'Update the details readers see and keep inventory current.' if book else 'Make room on the shelves for another good story.' }} All book fields are required.</p>
+  <form method="post" class="staff-book-form" action="{{ url_for('staff.edit_book', book_id=book.book_id) if book else url_for('staff.create_book') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if book %}<input type="hidden" name="book_token" value="{{ book_token }}">{% endif %}
+    {% if errors %}<div class="form-alert" role="alert">{{ errors.get('form', 'Review the highlighted fields below.') }}</div>{% endif %}
+    <fieldset class="staff-form-section">
+      <legend>Book details</legend>
+      <div class="form-field"><label for="title">Title</label><input id="title" name="title" value="{{ values.title }}" maxlength="255" required {{ attributes('title') }}>{{ error('title') }}</div>
+      <div class="staff-form-grid">
+        <div class="form-field"><label for="author_id">Author</label><select id="author_id" name="author_id" required {{ attributes('author_id') }}><option value="">Choose an author</option>{% for author in authors %}<option value="{{ author.author_id }}" {% if values.author_id == author.author_id|string %}selected{% endif %}>{{ author.name }}</option>{% endfor %}<option value="new" {% if values.author_id == 'new' %}selected{% endif %}>Add a new author</option></select>{{ error('author_id') }}</div>
+        <div class="form-field"><label for="new_author">New author name <span class="staff-optional">(when adding an author)</span></label><input id="new_author" name="new_author" value="{{ values.new_author }}" maxlength="100" aria-describedby="new-author-hint{% if errors.get('new_author') %} new_author-error{% endif %}" {% if errors.get('new_author') %}aria-invalid="true"{% endif %}><p class="field-hint" id="new-author-hint">Select “Add a new author” first; otherwise this field is unused.</p>{{ error('new_author') }}</div>
+      </div>
+      <div class="form-field"><label for="publisher">Publisher</label><input id="publisher" name="publisher" value="{{ values.publisher }}" maxlength="100" required {{ attributes('publisher') }}>{{ error('publisher') }}</div>
+      <div class="form-field"><label for="summary">Description</label><textarea id="summary" name="summary" rows="7" maxlength="{{ max_summary }}" required {{ attributes('summary') }}>{{ values.summary }}</textarea><p class="field-hint">Up to {{ max_summary }} characters. Line breaks are welcome.</p>{{ error('summary') }}</div>
+    </fieldset>
+    <fieldset class="staff-form-section">
+      <legend>Price &amp; availability</legend>
+      <div class="staff-form-grid staff-form-grid-three">
+        <div class="form-field"><label for="price">Price ($)</label><input id="price" type="number" name="price" value="{{ values.price }}" min="0" max="99999999.99" step="0.01" required {{ attributes('price') }}>{{ error('price') }}</div>
+        <div class="form-field"><label for="stock">Copies in stock</label><input id="stock" type="number" name="stock" value="{{ values.stock }}" min="0" max="{{ max_stock }}" step="1" required {{ attributes('stock') }}>{{ error('stock') }}</div>
+        <div class="form-field"><label for="is_active">Catalog status</label><select id="is_active" name="is_active" required {{ attributes('is_active') }}><option value="1" {% if values.is_active == '1' %}selected{% endif %}>Available</option><option value="0" {% if values.is_active == '0' %}selected{% endif %}>Inactive</option></select>{{ error('is_active') }}</div>
+      </div>
+      <p class="staff-muted">Inactive books are hidden from readers. Existing orders and reviews are preserved.</p>
+    </fieldset>
+    <div class="staff-form-actions"><button class="button" type="submit">{{ 'Save changes' if book else 'Add book' }} <span aria-hidden="true">&#8594;</span></button><a class="text-link" href="{{ url_for('staff.index') }}">Cancel</a></div>
+  </form>
+</section>
+{% endblock %}
