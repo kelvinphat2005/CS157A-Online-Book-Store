@@ -27,4 +27,4 @@
 .inventory-table{width:100%;border-collapse:collapse;margin-top:16px}
 .inventory-table th,.inventory-table td{padding:10px 12px; text-align:left;border-bottom:1px solid var(--line)}
 .inline-form{display:flex;gap:6px;aligh-items:center}
-.inline-form input{width:80px;height:34px;padding:4px 8px;border:1px solid #d6dbd0;border-radius:4px}
+.inline-form input{width:80px;height:34px;padding:4px 8px;border:1px solid #d6dbd0;border-radius:4px}.review-edit{margin-top:14px}.review-edit summary{list-style:none;width:max-content}.review-edit summary::-webkit-details-marker{display:none}.review-edit[open] summary{background:var(--surface)}.review-edit .review-form{margin-top:16px}
