@@ -11,7 +11,7 @@ does not collect online payments.
 ## Requirements
 
 - Python 3.10 or newer; tested with Python 3.12.
-- MySQL Server 8.0 or newer; tested with MySQL 8.4.
+- MySQL Server 8.0.16 or newer; tested with MySQL 8.4.
 - MySQL Workbench or the MySQL command-line client.
 
 The app uses Flask, Jinja templates, HTML/CSS/JavaScript, and MySQL
@@ -149,10 +149,11 @@ Managers can upload, replace, or remove a JPG, PNG, or still WebP cover from a
 book's edit form, then use **View product** to preview it. Uploads are limited
 to 5 MB and 12 million pixels and are saved as resized JPEG files.
 
-Cover files are stored in `instance/book-covers/`; MySQL stores their filenames.
-The directory is ignored by Git. Back up or move it with the database when
-sharing local data or moving the server. A Git pull does not include uploaded
-pictures. Books without an available image show a placeholder.
+Cover bytes are stored directly in `Books.cover_data`, a non-NULL MEDIUMBLOB.
+`cover_filename` is the image URL identifier; it is not a disk path. Uploads,
+replacements, removals, and book details commit together in MySQL. Catalog and
+inventory queries load only the image identifier/availability, not the binary
+image. Books without a cover show a placeholder.
 
 - Pickup is free.
 - Delivery is available within the City of San Jose.
@@ -166,6 +167,47 @@ cannot be verified or the returned rate differs, the cart is kept so the
 customer can correct the address, retry, or choose pickup. Pickup does not
 call the address API. Existing receipts keep their saved prices, tax, and fees.
 
+## Share the accounts and uploaded covers
+
+After gathering your covers, sign in as a manager, open `/staff/`, and upload
+them through each book's edit form. Images are optional until then.
+
+When the demo database is ready, stop Flask and export its current records:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app wsgi check-db --require-data
+.\.venv\Scripts\python.exe -m flask --app wsgi export-data --output initialize_data.sql
+```
+
+The export includes all seven tables, bookstore account password hashes, and
+actual image bytes as SQL hex literals. It checks for the required 15 rows per
+table, NULL values, and incomplete/corrupt covers before replacing the output
+file. It does not modify database records. Uploading a picture does not update
+the SQL file automatically; export again after the final changes.
+
+Commit the regenerated `initialize_data.sql` with the project. The recipient
+creates a fresh database and runs `create_schema.sql`, then that exported
+`initialize_data.sql`. Their copy has the same accounts, records, and images;
+no image folder needs to be transferred. They sign in with the same bookstore
+email/password, which you provide separately for the demo accounts. They use
+their own MySQL connection password and Flask secret key. Export only the
+project/demo accounts and records you intend to share.
+
+For a working-data copy with fewer rows, `export-data --minimum-rows 0 --output
+working_data.sql` is available. That bypasses the row minimum for the export;
+it does not satisfy the rubric's 15-row initialization requirement. Normal
+checkout can reduce cart rows, so prepare the demo data before the final
+submission export.
+
+### Upgrade older file-based covers
+
+`upgrade-store` adds the image column and imports existing JPEG covers from
+`BOOK_COVER_FOLDER` (previously `instance/book-covers/`). It preserves those
+files and the existing accounts/orders. Running it again skips images already
+stored in MySQL. A missing file is reported; re-upload that book's cover or
+remove its old reference before exporting. Fresh installations need no cover
+directory or path configuration.
+
 Settings are read from environment variables in `config.py`:
 
 | Variable | Default | Purpose |
@@ -178,7 +220,7 @@ Settings are read from environment variables in `config.py`:
 | `DELIVERY_FEE` | `10.00` | Paid delivery fee |
 | `FREE_DELIVERY_OVER` | `30.00` | Free delivery above this subtotal |
 | `PICKUP_ADDRESS` | `1 Washington Sq, San Jose, CA 95192` | Pickup location text |
-| `BOOK_COVER_FOLDER` | `instance/book-covers/` | Persistent image directory |
+| `BOOK_COVER_FOLDER` | `instance/book-covers/` | Read old cover files during migration only |
 
 Tax references: [CDTFA city rates](https://cdtfa.ca.gov/taxes-and-fees/rates.aspx),
 [delivery charges](https://cdtfa.ca.gov/formspubs/pub100/applying-sales-tax.htm),
@@ -222,7 +264,8 @@ After loading both SQL files into a fresh database, run:
 This reads all seven tables and reports the row count and number of rows with
 NULL values in any column. It succeeds only when every table has at least 15
 rows and zero rows with NULL values. It never deletes, repairs, or seeds data.
-An empty cover filename means no image has been uploaded; it is not SQL NULL.
+An empty cover filename and empty binary cover value mean no image has been
+uploaded; neither value is SQL NULL.
 Sample receipts include their saved tax, delivery fee, rate, and jurisdiction.
 
 Run this check against the database used for the final demonstration/export.
@@ -241,29 +284,29 @@ the scripts relative to the repository.
   REFERENCES permissions on the selected database.
 - Integration tests additionally need permission to create/drop their temporary
   databases and create triggers. Use a local development/test account for them.
-- The operating-system user running Flask needs read access to the source and
-  read/write access to the cover folder. Python files are run through the Python
-  interpreter, so they do not require a separate executable permission bit.
+- The operating-system user running Flask needs read access to the source.
+  Images use MySQL storage, so new uploads need no writable image directory.
+- `export-data` needs write access to the chosen output file and its parent
+  directory. It writes a temporary file beside the destination before replacing
+  it. Run the export as the owner of the project files or choose a writable
+  output directory. Python files are invoked through the interpreter and do not
+  require a separate executable permission bit.
 
-By default, Flask uses the absolute location of `instance/book-covers/` inside
-this project for uploaded images. On Windows, the account running Flask should
-have **Modify** permission on that folder. To select another persistent folder,
-set an absolute path before starting Flask, for example:
+Windows users should have **Modify** permission on the project folder if they
+export `initialize_data.sql` there. On macOS/Linux, the owner needs write access
+to that file and read/write/search access to its parent directory.
+
+Only an older file-based installation needs a cover path for migration. If
+those files are elsewhere, set their existing directory as an absolute path
+before running `upgrade-store`, for example:
 
 ```powershell
-$env:BOOK_COVER_FOLDER = Join-Path (Get-Location).Path "instance\book-covers"
-New-Item -ItemType Directory -Force -Path $env:BOOK_COVER_FOLDER
+$env:BOOK_COVER_FOLDER = "C:\BookstoreLegacyCovers"
+.\.venv\Scripts\python.exe -m flask --app wsgi upgrade-store
 ```
 
-On macOS/Linux, the owner needs directory read/write/search permissions:
-
-```bash
-mkdir -p instance/book-covers
-chmod u+rwx instance instance/book-covers
-```
-
-If Flask runs under another OS account, give that account access to the upload
-directory. Keep uploaded image files with the database when moving the app.
+The account running the migration needs read access to those files. New
+uploads and restored SQL snapshots do not use that directory.
 
 ## Project files
 
@@ -287,5 +330,7 @@ Database design: [ER diagram](docs/er_diagram.jpg) and
 
 Submit this repository or its GitHub link with both named SQL scripts, this
 README, application code, tests, and database design files. Git history records
-the team's progress; local credentials, virtual environments, caches, and
-uploaded customer files are excluded by `.gitignore`.
+the team's progress. Local connection settings, virtual environments, caches,
+and legacy cover directories are ignored. An exported `initialize_data.sql` is
+versioned deliberately and contains the account records and images selected
+for sharing.

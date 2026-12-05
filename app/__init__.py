@@ -7,11 +7,12 @@ def create_app(test_config=None):
     if test_config is not None:
         app.config.update(test_config)
 
-    from . import book_covers, commerce_schema, db, security
+    from . import book_covers, commerce_schema, db, security, seed_export
     db.init_app(app)
     security.init_app(app)
     commerce_schema.init_app(app)
     book_covers.init_app(app)
+    seed_export.init_app(app)
 
     from .routes import auth, books, cart, checkout, orders, reviews, staff
 

@@ -20,6 +20,7 @@ DELIVERY_FEE = os.environ.get("DELIVERY_FEE", "10.00")
 FREE_DELIVERY_OVER = os.environ.get("FREE_DELIVERY_OVER", "30.00")
 DELIVERY_TAXABLE = True
 MAX_CONTENT_LENGTH = 8 * 1024 * 1024
+# Used only to import files saved by the older cover implementation.
 BOOK_COVER_FOLDER = os.environ.get("BOOK_COVER_FOLDER")
 PICKUP_ADDRESS = os.environ.get(
     "PICKUP_ADDRESS", "Store pickup at 1 Washington Sq, San Jose, CA 95192"

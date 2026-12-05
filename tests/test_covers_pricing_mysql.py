@@ -8,7 +8,7 @@ import pytest
 
 from commerce_helpers import checkout_form, post_form
 from staff_helpers import edit_book_form, new_book_form
-from test_book_covers import cover_files, picture
+from test_book_covers import stored_covers, picture
 from test_staff_mysql import staff_mysql_app, logged_in, records
 
 pytestmark = pytest.mark.skipif(os.environ.get("BOOKSTORE_TEST_MYSQL") != "1",
@@ -28,7 +28,7 @@ def test_mysql_cover_filename_and_image_are_persisted_and_served(shop):
     assert admin.post("/staff/books/new", data=data, content_type="multipart/form-data").status_code == 302
     book = records(shop, "SELECT * FROM Books WHERE title=%s", (data["title"],))[0]
     name = book["cover_filename"]
-    assert isinstance(name, str) and len(name) == 36 and cover_files(shop)[0].name == name
+    assert isinstance(name, str) and len(name) == 36 and stored_covers(shop)[0].name == name
     assert shop.test_client().get("/book-covers/" + name).status_code == 200
     assert name in admin.get(f'/staff/books/{book["book_id"]}').text
 
@@ -46,7 +46,7 @@ def test_mysql_two_cover_replacements_do_not_overwrite_each_other(shop):
         responses = list(pool.map(replace, (0, 1)))
     assert sorted(response.status_code for response in responses) == [302, 409]
     name = records(shop, "SELECT cover_filename FROM Books WHERE book_id=1")[0]["cover_filename"]
-    assert [p.name for p in cover_files(shop)] == [name]
+    assert [p.name for p in stored_covers(shop)] == [name]
 
 
 @pytest.mark.parametrize("mode", ["new", "edit"])
@@ -59,7 +59,7 @@ def test_mysql_failed_cover_write_rolls_back_new_author_and_new_image(shop, mode
     response = admin.post("/staff/books/new" if mode == "new" else "/staff/books/1/edit", data=data, content_type="multipart/form-data")
     assert response.status_code == 503
     assert records(shop, "SELECT * FROM Authors WHERE name='Roll back cover'") == []
-    assert cover_files(shop) == []
+    assert stored_covers(shop) == []
     assert records(shop, "SELECT cover_filename FROM Books") == [{"cover_filename": ""}]
 
 

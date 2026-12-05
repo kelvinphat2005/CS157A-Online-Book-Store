@@ -8,13 +8,13 @@ from flask import current_app, session
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from .db import get_db
-from . import book_covers
 
 MAX_STOCK = 2147483647
 MAX_SUMMARY = 5000
 EDIT_FIELDS = ("title", "author_id", "publisher", "summary", "stock", "price", "is_active")
 BOOK_FIELDS = (*EDIT_FIELDS, "cover_filename")
-BOOK_COLUMNS = "book_id, " + ", ".join(BOOK_FIELDS)
+BOOK_COLUMNS = "book_id, " + ", ".join(BOOK_FIELDS) + ", (LENGTH(cover_data) > 0) AS has_cover"
+JOINED_COLUMNS = ", ".join("b." + field for field in ("book_id", *BOOK_FIELDS)) + ", (LENGTH(b.cover_data) > 0) AS has_cover"
 
 
 class BookError(Exception):
@@ -86,8 +86,8 @@ def _fetch(sql, params=()):
 
 
 def inventory():
-    return _fetch("""
-        SELECT b.*, a.name AS author FROM Books b
+    return _fetch(f"""
+        SELECT {JOINED_COLUMNS}, a.name AS author FROM Books b
         JOIN Authors a ON a.author_id = b.author_id ORDER BY b.title, b.book_id
     """)
 
@@ -104,7 +104,7 @@ def get_book(book_id):
 
 
 def preview_book(book_id):
-    found = _fetch("""SELECT b.*, a.name AS author FROM Books b
+    found = _fetch(f"""SELECT {JOINED_COLUMNS}, a.name AS author FROM Books b
                       JOIN Authors a ON a.author_id = b.author_id WHERE b.book_id = %s""", (book_id,))
     if not found:
         raise BookError("Book not found.", 404)
@@ -187,54 +187,34 @@ def _author_id(cursor, values):
 
 
 def create_book(values, cover=None):
-    """Insert an author if needed, then insert the book and its cover filename."""
-    filename = ""
-    try:
-        with _transaction() as cursor:
-            author_id = _author_id(cursor, values)
-            if cover:
-                filename = book_covers.save(cover)
-            cursor.execute("""
-                INSERT INTO Books(title, author_id, publisher, summary, stock, price, is_active, cover_filename)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """, (values["title"], author_id, values["publisher"], values["summary"],
-                  int(values["stock"]), Decimal(values["price"]), int(values["is_active"]), filename))
-            return cursor.lastrowid
-    except Exception:
-        book_covers.discard(filename)
-        raise
+    """Save the book and its cover bytes in the same MySQL transaction."""
+    with _transaction() as cursor:
+        author_id = _author_id(cursor, values)
+        cursor.execute("""
+            INSERT INTO Books(title, author_id, publisher, summary, stock, price, is_active, cover_filename, cover_data)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """, (values["title"], author_id, values["publisher"], values["summary"],
+              int(values["stock"]), Decimal(values["price"]), int(values["is_active"]),
+              cover.filename if cover else "", cover.data if cover else b""))
+        return cursor.lastrowid
 
 
 def update_book(book_id, values, revision, quick=False, cover=None, remove_cover=False):
-    """Update the locked book only if the submitted form is still current."""
-    filename, old_filename = "", ""
-    try:
-        with _transaction() as cursor:
-            book = _locked_book(cursor, book_id, revision)
-            if quick:
-                cursor.execute("UPDATE Books SET stock = %s, price = %s WHERE book_id = %s",
-                               (int(values["stock"]), Decimal(values["price"]), book_id))
-            else:
-                author_id = _author_id(cursor, values)
-                old_filename = book["cover_filename"]
-                if cover:
-                    filename = book_covers.save(cover)
-                current_filename = filename or ("" if remove_cover else old_filename)
-                cursor.execute("""
-                    UPDATE Books SET title = %s, author_id = %s, publisher = %s, summary = %s,
-                         stock = %s, price = %s, is_active = %s, cover_filename = %s WHERE book_id = %s
-                """, (values["title"], author_id, values["publisher"], values["summary"],
-                      int(values["stock"]), Decimal(values["price"]), int(values["is_active"]), current_filename, book_id))
-    except Exception:
-        book_covers.discard(filename)
-        raise
-    if old_filename and (cover or remove_cover):
-        # Remove the old cover only after the database save succeeds.
-        try:
-            if not _fetch("SELECT book_id FROM Books WHERE cover_filename = %s LIMIT 1", (old_filename,)):
-                book_covers.discard(old_filename)
-        except Exception:
-            current_app.logger.warning("An old cover was retained because its references could not be checked")
+    """Update a current form; a failed save rolls back both details and image."""
+    with _transaction() as cursor:
+        _locked_book(cursor, book_id, revision)
+        if quick:
+            cursor.execute("UPDATE Books SET stock = %s, price = %s WHERE book_id = %s",
+                           (int(values["stock"]), Decimal(values["price"]), book_id))
+            return
+        author_id = _author_id(cursor, values)
+        changes = "title = %s, author_id = %s, publisher = %s, summary = %s, stock = %s, price = %s, is_active = %s"
+        params = [values["title"], author_id, values["publisher"], values["summary"],
+                  int(values["stock"]), Decimal(values["price"]), int(values["is_active"])]
+        if cover or remove_cover:
+            changes += ", cover_filename = %s, cover_data = %s"
+            params.extend((cover.filename if cover else "", cover.data if cover else b""))
+        cursor.execute("UPDATE Books SET " + changes + " WHERE book_id = %s", (*params, book_id))
 
 
 def set_active(book_id, active, revision):

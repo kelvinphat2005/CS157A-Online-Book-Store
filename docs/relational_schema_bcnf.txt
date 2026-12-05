@@ -5,12 +5,14 @@ PK: author_id
 FD: author_id -> name
 
 Books(book_id, title, publisher, price, summary, stock, is_active, author_id,
-      cover_filename)
+      cover_filename, cover_data)
 PK: book_id
 FK: author_id -> Authors.author_id
 FD: book_id -> all other Books attributes
-cover_filename is a generated relative filename, not an absolute server path.
-Image bytes live in the persistent cover directory. A missing cover uses ''.
+cover_filename is a generated image identifier, not an absolute server path.
+cover_data stores the normalized JPEG bytes in a non-NULL MEDIUMBLOB. No cover
+is represented by an empty identifier and empty binary value. Both attributes
+depend on book_id; database image storage adds no separate relation.
 
 Members(member_id, name, email, role, password_hash)
 PK: member_id
