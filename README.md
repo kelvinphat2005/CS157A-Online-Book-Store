@@ -64,8 +64,9 @@ schema. Open and run `create_schema.sql`, then open and run `initialize_data.sql
 
 `create_schema.sql` drops and recreates the project tables. If you already have a
 working database, skip this initialization and use it in the next step.
-`initialize_data.sql` supplies 15 sample rows in each of the seven tables; it is not a
-repair script for a partially populated database.
+`initialize_data.sql` supplies at least 15 rows in each of the seven tables,
+including the demo accounts and uploaded covers. It is not a repair script for
+a partially populated database.
 
 ## 3. Set the connection details
 
@@ -130,10 +131,26 @@ export SECRET_KEY="$(.venv/bin/python -c 'import secrets; print(secrets.token_he
 .venv/bin/python -m flask --app wsgi run --debug
 ```
 
+## Demo accounts
+
+After importing `initialize_data.sql`, use these bookstore logins:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Manager | `manager@test.bbb` | `manager-pass-1` |
+| Customer | `email@test.com` | `test-pass-1` |
+
+These accounts are for demonstrating the class project. The manager account
+can manage inventory at `/staff/` and orders at `/orders/manage`. The customer
+account can browse books, use the cart and checkout, and view its orders.
+These passwords are for the website; use your own MySQL connection password
+and Flask secret key when setting up the project.
+
 ## Manager access
 
-Public registration creates customer accounts. For manager access, register a
-separate account, then run this in Workbench using its email address:
+Public registration creates customer accounts. The demo manager above already
+has manager access. To add another manager, register a separate account, then
+run this in Workbench using its email address:
 
 ```sql
 USE bookstore;
@@ -189,9 +206,9 @@ Commit the regenerated `initialize_data.sql` with the project. The recipient
 creates a fresh database and runs `create_schema.sql`, then that exported
 `initialize_data.sql`. Their copy has the same accounts, records, and images;
 no image folder needs to be transferred. They sign in with the same bookstore
-email/password, which you provide separately for the demo accounts. They use
-their own MySQL connection password and Flask secret key. Export only the
-project/demo accounts and records you intend to share.
+email/password; the submission's demo logins are listed under **Demo accounts**.
+They use their own MySQL connection password and Flask secret key. Export only
+the project/demo accounts and records you intend to share.
 
 For a working-data copy with fewer rows, `export-data --minimum-rows 0 --output
 working_data.sql` is available. That bypasses the row minimum for the export;
