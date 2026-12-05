@@ -1,3 +1,22 @@
+{# Rating stars and text box, shared by the new-review and edit forms. #}
+{% macro review_fields(rating=None, text="") %}
+<fieldset class="star-picker">
+  <legend>Your rating</legend>
+  <div class="star-picker-stars">
+    {% for n in range(5, 0, -1) %}
+    <input type="radio" id="rating-{{ n }}" name="rating" value="{{ n }}" required {% if n == rating %}checked{% endif %}>
+    <label for="rating-{{ n }}" title="{{ n }} star{{ 's' if n > 1 }}"><span aria-hidden="true">★</span><span class="visually-hidden">{{ n }} star{{ 's' if n > 1 }}</span></label>
+    {% endfor %}
+  </div>
+</fieldset>
+<div class="form-field">
+  <label for="review_text">Your review</label>
+  <textarea id="review_text" name="review_text" rows="4" maxlength="2000" required
+    placeholder="What did you think of this book?">{{ text }}</textarea>
+  <p class="field-hint">Up to 2000 characters.</p>
+</div>
+{% endmacro %}
+
 <div class="review-compose">
   {% if not session.get("member_id") %}
   <p class="review-signin">
@@ -16,26 +35,21 @@
       </form>
     </div>
     <p>{{ my_review.review_text }}</p>
+    {# details/summary opens the edit form without JavaScript. #}
+    <details class="review-edit">
+      <summary class="button button-small button-outline">Edit</summary>
+      <form class="review-form" method="post" action="{{ url_for('reviews.edit', book_id=book.book_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ review_fields(my_review.rating, my_review.review_text) }}
+        <button type="submit" class="button button-small">Save changes</button>
+      </form>
+    </details>
   </div>
 
   {% else %}
   <form class="review review-form" method="post" action="{{ url_for('reviews.create', book_id=book.book_id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <fieldset class="star-picker">
-      <legend>Your rating</legend>
-      <div class="star-picker-stars">
-        {% for n in range(5, 0, -1) %}
-        <input type="radio" id="rating-{{ n }}" name="rating" value="{{ n }}" required>
-        <label for="rating-{{ n }}" title="{{ n }} star{{ 's' if n > 1 }}"><span aria-hidden="true">★</span><span class="visually-hidden">{{ n }} star{{ 's' if n > 1 }}</span></label>
-        {% endfor %}
-      </div>
-    </fieldset>
-    <div class="form-field">
-      <label for="review_text">Your review</label>
-      <textarea id="review_text" name="review_text" rows="4" maxlength="2000" required
-        placeholder="What did you think of this book?"></textarea>
-      <p class="field-hint">Up to 2000 characters.</p>
-    </div>
+    {{ review_fields() }}
     <button type="submit" class="button button-small">Post review</button>
   </form>
   {% endif %}

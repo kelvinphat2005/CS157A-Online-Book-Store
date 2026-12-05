@@ -27,16 +27,23 @@ def _book_is_active(cursor, book_id):
     return cursor.fetchone() is not None
 
 
+def _validate(form):
+    """Return (rating, text, error) from a submitted review form."""
+    rating = form.get("rating", "")
+    text = form.get("review_text", "").strip()
+    if rating not in {"1", "2", "3", "4", "5"}:
+        return None, None, "Choose a rating from 1 to 5 stars."
+    if not text or len(text) > MAX_LENGTH:
+        return None, None, f"Write a review between 1 and {MAX_LENGTH} characters."
+    return int(rating), text, None
+
+
 @bp.route("/", methods=["POST"])
 def create(book_id):
     """Insert one rating/review for this member and book."""
-    rating = request.form.get("rating", "")
-    text = request.form.get("review_text", "").strip()
-    if rating not in {"1", "2", "3", "4", "5"}:
-        flash("Choose a rating from 1 to 5 stars.", "error")
-        return _back(book_id)
-    if not text or len(text) > MAX_LENGTH:
-        flash(f"Write a review between 1 and {MAX_LENGTH} characters.", "error")
+    rating, text, error = _validate(request.form)
+    if error:
+        flash(error, "error")
         return _back(book_id)
 
     db = get_db()
@@ -53,7 +60,7 @@ def create(book_id):
             return _back(book_id)
         cursor.execute(
             "INSERT INTO Reviews (book_id, member_id, rating, review_text) VALUES (%s, %s, %s, %s)",
-            (book_id, session["member_id"], int(rating), text),
+            (book_id, session["member_id"], rating, text),
         )
         db.commit()
     except IntegrityError:
@@ -70,6 +77,44 @@ def create(book_id):
         cursor.close()
 
     flash("Thanks! Your review is posted.", "success")
+    return _back(book_id)
+
+
+@bp.route("/edit", methods=["POST"])
+def edit(book_id):
+    """allow users to edit their own reviews"""
+    rating, text, error = _validate(request.form)
+    if error:
+        flash(error, "error")
+        return _back(book_id)
+
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    try:
+        if not _book_is_active(cursor, book_id):
+            abort(404)
+        cursor.execute(
+            "SELECT 1 AS found FROM Reviews WHERE book_id = %s AND member_id = %s",
+            (book_id, session["member_id"]),
+        )
+        if cursor.fetchone() is None:
+            flash("You haven't reviewed this book yet.", "error")
+            return _back(book_id)
+        # Include member_id so customers can edit only their own reviews.
+        cursor.execute(
+            "UPDATE Reviews SET rating = %s, review_text = %s WHERE book_id = %s AND member_id = %s",
+            (rating, text, book_id, session["member_id"]),
+        )
+        db.commit()
+    except Error:
+        db.rollback()
+        current_app.logger.exception("Could not update a review of book %s", book_id)
+        flash("We couldn't update your review right now. Please try again shortly.", "error")
+        return _back(book_id)
+    finally:
+        cursor.close()
+
+    flash("Your review was updated.", "success")
     return _back(book_id)
 
 
@@ -94,4 +139,30 @@ def delete(book_id):
         cursor.close()
 
     flash("Your review was deleted.", "success")
+    return _back(book_id)
+
+
+@bp.route("/<int:review_id>/remove", methods=["POST"])
+def remove(book_id, review_id):
+    """allow managers to remove any review"""
+    if session.get("role") != "admin":
+        abort(403)
+
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            "DELETE FROM Reviews WHERE review_id = %s AND book_id = %s",
+            (review_id, book_id),
+        )
+        db.commit()
+    except Error:
+        db.rollback()
+        current_app.logger.exception("Could not remove review %s of book %s", review_id, book_id)
+        flash("We couldn't remove that review right now. Please try again shortly.", "error")
+        return _back(book_id)
+    finally:
+        cursor.close()
+
+    flash("Review removed.", "success")
     return _back(book_id)
