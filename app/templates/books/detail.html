@@ -44,6 +44,12 @@
         <div class="review-head">
           <span class="rating" aria-label="{{ review.rating }} out of 5 stars"><span class="rating-star" aria-hidden="true">{{ "★" * review.rating }}</span><span class="rating-empty" aria-hidden="true">{{ "★" * (5 - review.rating) }}</span></span>
           <span class="review-author">{{ review.reviewer }}</span>
+          {% if session.get("role") == "admin" %}
+          <form class="review-delete" method="post" action="{{ url_for('reviews.remove', book_id=book.book_id, review_id=review.review_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="button button-small button-outline">Remove</button>
+          </form>
+          {% endif %}
         </div>
         <p>{{ review.review_text }}</p>
       </li>

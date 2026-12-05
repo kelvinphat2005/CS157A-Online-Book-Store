@@ -147,3 +147,43 @@ def test_edit_requires_sign_in_csrf_and_an_active_book(client, database):
     assert client.post("/books/1/reviews/edit", data={"rating": "1", "review_text": "Hi"}).status_code == 400
     assert edit_review(client, 3).status_code == 404
     assert review_rows(database, 1) == [(1, 5, "Lovely and calm."), (2, 4, "A pleasant read.")]
+
+
+def remove_review(client, book_id, review_id):
+    return client.post(f"/books/{book_id}/reviews/{review_id}/remove",
+                       data={"csrf_token": token(client, f"/books/{book_id}")})
+
+
+def test_manager_sees_remove_buttons_and_customer_does_not(client):
+    sign_in(client)
+    assert ">Remove</button>" not in client.get("/books/2").text
+    client.post("/auth/logout", data={"csrf_token": token(client, "/")})
+
+    sign_in(client, email="admin@example.test")
+    assert "/books/2/reviews/3/remove" in client.get("/books/2").text
+
+
+def test_manager_can_remove_any_review(client, database):
+    sign_in(client, email="admin@example.test")
+    response = remove_review(client, 1, 1)
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/books/1#reviews-heading")
+    assert review_rows(database, 1) == [(2, 4, "A pleasant read.")]
+    assert "Review removed." in client.get("/books/1").text
+
+
+def test_customer_cannot_remove_reviews(client, database):
+    sign_in(client)
+    assert remove_review(client, 1, 2).status_code == 403
+    assert review_rows(database, 1) == [(1, 5, "Lovely and calm."), (2, 4, "A pleasant read.")]
+
+
+def test_remove_needs_sign_in_csrf_and_the_right_book(client, database):
+    response = client.post("/books/1/reviews/1/remove")
+    assert "/auth/login?next=/books/1" in response.headers["Location"]
+
+    sign_in(client, email="admin@example.test")
+    assert client.post("/books/1/reviews/1/remove").status_code == 400
+    remove_review(client, 1, 3)  # review 3 belongs to book 2
+    assert review_rows(database, 2) == [(1, 2, "Too <b>salty</b> for me.")]
+    assert review_rows(database, 1) == [(1, 5, "Lovely and calm."), (2, 4, "A pleasant read.")]

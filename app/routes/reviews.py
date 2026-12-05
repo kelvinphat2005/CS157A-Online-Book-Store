@@ -140,3 +140,29 @@ def delete(book_id):
 
     flash("Your review was deleted.", "success")
     return _back(book_id)
+
+
+@bp.route("/<int:review_id>/remove", methods=["POST"])
+def remove(book_id, review_id):
+    """allow managers to remove any review"""
+    if session.get("role") != "admin":
+        abort(403)
+
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            "DELETE FROM Reviews WHERE review_id = %s AND book_id = %s",
+            (review_id, book_id),
+        )
+        db.commit()
+    except Error:
+        db.rollback()
+        current_app.logger.exception("Could not remove review %s of book %s", review_id, book_id)
+        flash("We couldn't remove that review right now. Please try again shortly.", "error")
+        return _back(book_id)
+    finally:
+        cursor.close()
+
+    flash("Review removed.", "success")
+    return _back(book_id)

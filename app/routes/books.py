@@ -88,7 +88,7 @@ def detail(book_id):
             abort(404)
         reviews = _fetch_all(
             """
-            SELECT r.member_id, r.rating, r.review_text, m.name AS reviewer
+            SELECT r.review_id, r.member_id, r.rating, r.review_text, m.name AS reviewer
             FROM Reviews r
             JOIN Members m ON m.member_id = r.member_id
             WHERE r.book_id = %s
