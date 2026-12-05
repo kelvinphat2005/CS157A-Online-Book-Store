@@ -114,7 +114,8 @@ def database(tmp_path, password_hash):
                 book_id INTEGER PRIMARY KEY, title TEXT NOT NULL, author_id INTEGER NOT NULL,
                 publisher TEXT, summary TEXT, stock INTEGER NOT NULL DEFAULT 0,
                 is_active BOOLEAN NOT NULL DEFAULT TRUE, price NUMERIC NOT NULL,
-                cover_filename TEXT NOT NULL DEFAULT ''
+                cover_filename TEXT NOT NULL DEFAULT '',
+                cover_data BLOB NOT NULL DEFAULT X''
             );
             CREATE TABLE Reviews(
                 review_id INTEGER PRIMARY KEY, book_id INTEGER NOT NULL,
@@ -180,6 +181,7 @@ def app(database, monkeypatch, tmp_path):
         "BOOK_COVER_FOLDER": str(tmp_path / "covers"),
     })
     application.test_connections = connections
+    application.test_database = database
     install_tax_lookup(application)
     return application
 

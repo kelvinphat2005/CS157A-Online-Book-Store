@@ -1,5 +1,7 @@
 -- Initial sample records for a newly created schema. Run create_schema.sql first.
 -- Existing working databases should use upgrades, not this seed file.
+-- Covers start empty. After uploading images, run flask --app wsgi export-data
+-- to regenerate this file with the current records and cover bytes included.
 
 -- Authors
 INSERT INTO Authors(author_id, name) VALUES

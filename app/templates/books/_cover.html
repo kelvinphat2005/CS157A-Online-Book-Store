@@ -1,5 +1,5 @@
 {% macro cover(book, size='card') %}
-{% set cover_url = book_cover_url(book.cover_filename|default('')) %}
+{% set cover_url = book_cover_url(book.cover_filename|default(''), book.has_cover|default(false)) %}
 <div class="book-cover book-cover-{{ size }}">
   {% if cover_url %}
   <img src="{{ cover_url }}" alt="Cover of {{ book.title }}" loading="lazy" decoding="async" width="600" height="900">

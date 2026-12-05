@@ -4,7 +4,9 @@ from pathlib import Path
 import re
 from uuid import uuid4
 
-from flask import abort, current_app, send_from_directory, url_for
+from flask import Response, abort, current_app, request, url_for
+
+from .db import get_db
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 MAX_BYTES = 5 * 1024 * 1024
@@ -63,39 +65,41 @@ def prepare(file):
     return CoverUpload(uuid4().hex + ".jpg", output.getvalue())
 
 
-def save(upload):
-    directory = folder()
-    created = False
-    if not NAME_PATTERN.fullmatch(upload.filename):
-        raise CoverError("The cover could not be saved. Please try again shortly.", 503)
+def validate_stored(data):
+    if not data or len(data) > MAX_BYTES:
+        raise CoverError("The stored cover is empty or exceeds the 5 MB limit.")
     try:
-        directory.mkdir(parents=True, exist_ok=True)
-        target = directory / upload.filename
-        with target.open("xb") as stream:
-            created = True
-            stream.write(upload.data)
+        with Image.open(BytesIO(data), formats=["JPEG"]) as image:
+            if image.width * image.height > MAX_PIXELS:
+                raise CoverError("The stored cover exceeds the pixel limit.")
+            image.verify()
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        raise CoverError("A stored cover is not a valid JPEG image.") from None
+
+
+def legacy_image(filename):
+    """Read a cover saved by the older file-based version during an upgrade."""
+    if not NAME_PATTERN.fullmatch(filename):
+        return None
+    try:
+        with (folder() / filename).open("rb") as stream:
+            data = stream.read(MAX_BYTES + 1)
+    except FileNotFoundError:
+        return None
     except OSError:
-        if created:
-            discard(upload.filename)
-        raise CoverError("The cover could not be saved. Please try again shortly.", 503) from None
-    return upload.filename
+        raise CoverError("A legacy cover could not be read. Check BOOK_COVER_FOLDER and its permissions.") from None
+    validate_stored(data)
+    return data
 
 
-def discard(filename):
-    if filename and NAME_PATTERN.fullmatch(filename):
-        try:
-            (folder() / filename).unlink(missing_ok=True)
-        except OSError:
-            current_app.logger.warning("An unused book cover could not be removed")
-
-
-def cover_url(filename):
-    if filename and NAME_PATTERN.fullmatch(filename) and (folder() / filename).is_file():
+def cover_url(filename, has_cover=False):
+    if has_cover and filename and NAME_PATTERN.fullmatch(filename):
         return url_for("book_cover", filename=filename)
     return None
 
 
 def init_app(app):
+    # This location is read only when importing covers from the older version.
     app.config["BOOK_COVER_FOLDER"] = app.config.get("BOOK_COVER_FOLDER") or str(Path(app.instance_path) / "book-covers")
     app.jinja_env.globals["book_cover_url"] = cover_url
 
@@ -103,7 +107,16 @@ def init_app(app):
     def book_cover(filename):
         if not NAME_PATTERN.fullmatch(filename):
             abort(404)
-        response = send_from_directory(folder(), filename, mimetype="image/jpeg", max_age=31536000)
+        cursor = get_db().cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT cover_data FROM Books WHERE cover_filename = %s AND LENGTH(cover_data) > 0 LIMIT 1", (filename,))
+            book = cursor.fetchone()
+        finally:
+            cursor.close()
+        if not book:
+            abort(404)
+        response = Response(bytes(book["cover_data"]), mimetype="image/jpeg")
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-        return response
+        response.set_etag(filename[:-4])
+        return response.make_conditional(request)

@@ -3,6 +3,7 @@ from flask import current_app
 from mysql.connector import Error
 
 from .db import get_db
+from . import book_covers
 
 CART_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS CartItems (
@@ -60,7 +61,20 @@ def upgrade_commerce():
         book_columns = {row["Field"] for row in cursor.fetchall()}
         if "cover_filename" not in book_columns:
             cursor.execute("ALTER TABLE Books ADD COLUMN cover_filename VARCHAR(64) NOT NULL DEFAULT ''")
+        if "cover_data" not in book_columns:
+            cursor.execute("ALTER TABLE Books ADD COLUMN cover_data MEDIUMBLOB NOT NULL DEFAULT (X'')")
+        # Import older uploads once. Existing files remain available as backups.
+        cursor.execute("SELECT book_id, cover_filename FROM Books WHERE cover_filename <> '' AND LENGTH(cover_data) = 0 ORDER BY book_id FOR UPDATE")
+        imported, missing = 0, []
+        for book in cursor.fetchall():
+            data = book_covers.legacy_image(book["cover_filename"])
+            if data is None:
+                missing.append(book["book_id"])
+                continue
+            cursor.execute("UPDATE Books SET cover_data = %s WHERE book_id = %s AND LENGTH(cover_data) = 0", (data, book["book_id"]))
+            imported += cursor.rowcount
         connection.commit()
+        return imported, missing
     except Exception:
         connection.rollback()
         raise
@@ -73,7 +87,9 @@ def init_app(app):
     def upgrade_command():
         """Update the database tables without deleting records."""
         try:
-            upgrade_commerce()
+            imported, missing = upgrade_commerce()
+        except book_covers.CoverError as error:
+            raise click.ClickException(error.message) from None
         except Error as error:
             current_app.logger.exception("Could not upgrade commerce tables")
             raise click.ClickException(
@@ -81,5 +97,8 @@ def init_app(app):
                 "confirm the original create_schema.sql tables exist. Existing records were not dropped."
             ) from error
         click.echo("Commerce tables are ready. Existing books, members, orders, and reviews were preserved.")
+        click.echo(f"Book covers use MySQL storage. Imported {imported} older cover file(s).")
+        if missing:
+            click.echo("Cover files were unavailable for book IDs: " + ", ".join(map(str, missing)) + ". Upload a cover again or remove its old reference.")
 
     app.cli.add_command(upgrade_command, "upgrade-store")

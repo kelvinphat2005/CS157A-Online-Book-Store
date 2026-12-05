@@ -48,6 +48,7 @@ CREATE TABLE Books (
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     price DECIMAL(10, 2) NOT NULL,
     cover_filename VARCHAR(64) NOT NULL DEFAULT '',
+    cover_data MEDIUMBLOB NOT NULL DEFAULT (X''),
 
     PRIMARY KEY (book_id),
 
