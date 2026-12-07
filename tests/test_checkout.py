@@ -1,3 +1,4 @@
+#check order submission rollback and duplicate checkout protection
 from decimal import Decimal
 import sqlite3
 

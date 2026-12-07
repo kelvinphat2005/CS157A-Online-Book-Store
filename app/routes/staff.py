@@ -1,3 +1,4 @@
+#manager inventory forms and product previews
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from mysql.connector import Error
 
@@ -8,10 +9,12 @@ from .auth import admin_required
 bp = Blueprint("staff", __name__, url_prefix="/staff")
 
 
+#show a safe manager page when inventory queries fail
 def _unavailable():
     return render_template("staff/error.html"), 503
 
 
+#read inventory and preserve the values from an invalid quick edit
 def _inventory_page(status=200, errors=None, editing_id=None, quick_values=None):
     try:
         books = staff_books.inventory()
@@ -23,6 +26,7 @@ def _inventory_page(status=200, errors=None, editing_id=None, quick_values=None)
                            version_token=staff_books.version_token), status
 
 
+#load author choices and a revision token for the book form
 def _form_page(values, errors, book=None, status=200):
     try:
         authors = staff_books.authors()
@@ -35,6 +39,7 @@ def _form_page(values, errors, book=None, status=200):
                            book_token=staff_books.version_token(book) if book else ""), status
 
 
+#validate a replacement image and prevent conflicting remove requests
 def _cover_input(errors):
     try:
         cover = book_covers.prepare(request.files.get("cover"))
@@ -49,12 +54,14 @@ def _cover_input(errors):
         return None, False
 
 
+#show inventory only after the manager access check
 @bp.route("/")
 @admin_required
 def index():
     return _inventory_page()
 
 
+#let managers preview active or inactive products
 @bp.route("/books/<int:book_id>")
 @admin_required
 def preview_book(book_id):
@@ -68,6 +75,7 @@ def preview_book(book_id):
     return render_template("staff/book_preview.html", book=book)
 
 
+#validate submitted book fields and the optional cover before inserting
 @bp.route("/books/new", methods=["GET", "POST"])
 @admin_required
 def create_book():
@@ -93,6 +101,7 @@ def create_book():
     return _form_page(values, errors, status=status)
 
 
+#verify the form revision before saving book and cover changes
 @bp.route("/books/<int:book_id>/edit", methods=["GET", "POST"])
 @admin_required
 def edit_book(book_id):
@@ -160,6 +169,7 @@ def update_book(book_id):
     return _inventory_page(status, errors, book_id, values)
 
 
+#hide or restore a listing while preserving past order records
 @bp.route("/books/<int:book_id>/status", methods=["POST"])
 @admin_required
 def set_active(book_id):

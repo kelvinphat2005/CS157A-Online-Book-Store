@@ -1,3 +1,4 @@
+#check review creation editing deletion and ownership
 import sqlite3
 
 from conftest import sign_in, token
@@ -184,6 +185,6 @@ def test_remove_needs_sign_in_csrf_and_the_right_book(client, database):
 
     sign_in(client, email="admin@example.test")
     assert client.post("/books/1/reviews/1/remove").status_code == 400
-    remove_review(client, 1, 3)  # review 3 belongs to book 2
+    remove_review(client, 1, 3)  #review 3 belongs to book 2
     assert review_rows(database, 2) == [(1, 2, "Too <b>salty</b> for me.")]
     assert review_rows(database, 1) == [(1, 5, "Lovely and calm."), (2, 4, "A pleasant read.")]

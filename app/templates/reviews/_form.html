@@ -1,4 +1,4 @@
-{# Rating stars and text box, shared by the new-review and edit forms. #}
+{#rating stars and text box, shared by the new-review and edit forms#}
 {% macro review_fields(rating=None, text="") %}
 <fieldset class="star-picker">
   <legend>Your rating</legend>
@@ -35,7 +35,7 @@
       </form>
     </div>
     <p>{{ my_review.review_text }}</p>
-    {# details/summary opens the edit form without JavaScript. #}
+    {#details/summary opens the edit form without javascript#}
     <details class="review-edit">
       <summary class="button button-small button-outline">Edit</summary>
       <form class="review-form" method="post" action="{{ url_for('reviews.edit', book_id=book.book_id) }}">

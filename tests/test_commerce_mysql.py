@@ -1,3 +1,4 @@
+#check real mysql checkout locks and concurrent submissions in temporary databases
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 import os
@@ -227,7 +228,7 @@ def test_mysql_upgrade_accepts_original_schema_without_dropping_historical_order
     ordered = client.post("/checkout/", data=checkout_form(client))
     assert ordered.status_code == 302
     db_rows(app, "DROP TABLE CartItems", write=True)
-    # Keep the foreign-key index before dropping the composite index.
+    #keep the foreign-key index before dropping the composite index
     db_rows(app, "CREATE INDEX ix_original_orders_member ON Orders(member_id)", write=True)
     db_rows(app, "ALTER TABLE Orders DROP INDEX ix_orders_checkout", write=True)
     db_rows(app, "ALTER TABLE Orders DROP COLUMN tax_amount, DROP COLUMN shipping_cost, DROP COLUMN checkout_token", write=True)

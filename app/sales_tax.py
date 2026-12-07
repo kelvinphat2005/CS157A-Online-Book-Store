@@ -1,3 +1,4 @@
+#verify san jose delivery addresses against the configured tax rate
 from decimal import Decimal, InvalidOperation
 import json
 import re
@@ -16,6 +17,7 @@ class TaxAddressError(Exception):
         self.message, self.status, self.field = message, status, field
 
 
+#request a bounded address lookup and handle network or response errors
 def lookup_address(address, city, zipcode):
     query = urlencode({"address": address, "city": city, "zip": zipcode})
     request = Request(LOOKUP_URL + "?" + query, headers={"User-Agent": "BooksBooksAndBooks/1.0", "Accept": "application/json"})
@@ -33,8 +35,9 @@ def lookup_address(address, city, zipcode):
         raise TaxAddressError("Delivery address verification is temporarily unavailable. Please retry or choose pickup.", 503) from None
 
 
+#require a precise san jose address match and the expected tax rate
 def verify_delivery(values, expected_rate):
-    # Tests replace this lookup with a fixed response.
+    #tests replace this lookup with a fixed response
     lookup = current_app.config.get("DELIVERY_TAX_LOOKUP") or lookup_address
     result = lookup(values["fulfillment_address"], values["delivery_city"], values["delivery_zip"])
     try:
@@ -45,6 +48,7 @@ def verify_delivery(values, expected_rate):
         matched_zip = re.search(r"\b([0-9]{5})(?:-[0-9]{4})?$", info.get("formattedAddress", "").strip())
         if not matched_zip or matched_zip.group(1) != values["delivery_zip"]:
             raise TaxAddressError("Check the ZIP code; it does not match the verified street address.", field="delivery_zip")
+        #check every returned jurisdiction so boundary addresses cannot bypass the delivery area
         rates = set()
         for area in areas:
             if (area.get("jurisdiction", "").strip().upper() != "SAN JOSE"

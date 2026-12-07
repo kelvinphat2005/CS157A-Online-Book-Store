@@ -1,3 +1,4 @@
+#check cover and receipt changes against a temporary mysql database
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from io import BytesIO

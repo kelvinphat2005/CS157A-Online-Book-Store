@@ -1,3 +1,4 @@
+#build manager test forms with current csrf and revision tokens
 import re
 
 
@@ -17,6 +18,7 @@ def new_book_form(client, **changes):
     return data
 
 
+#include the current signed revision so stale-form tests remain realistic
 def edit_book_form(client, book_id=1, **changes):
     response = client.get(f"/staff/books/{book_id}/edit")
     assert response.status_code == 200

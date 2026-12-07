@@ -1,3 +1,4 @@
+#check manager book forms inventory validation and stale updates
 from decimal import Decimal
 import sqlite3
 import time

@@ -1,3 +1,4 @@
+#session tokens used to protect submitted forms
 from secrets import compare_digest, token_urlsafe
 
 from flask import abort, request, session
@@ -10,6 +11,7 @@ def csrf_token():
     return session["_csrf_token"]
 
 
+#compare the posted token with this session's token before accepting a form
 def validate_csrf():
     expected = session.get("_csrf_token", "")
     supplied = request.form.get("csrf_token", "")
@@ -17,5 +19,6 @@ def validate_csrf():
         abort(400, description="This form has expired. Reload the page and try again.")
 
 
+#make the session token helper available in jinja forms
 def init_app(app):
     app.jinja_env.globals["csrf_token"] = csrf_token

@@ -1,3 +1,4 @@
+#check authentication and database cleanup against a temporary mysql database
 import os
 from pathlib import Path
 from uuid import uuid4

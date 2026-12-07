@@ -1,3 +1,4 @@
+//toggle password visibility and keep the accessible button state in sync
 document.querySelectorAll("[data-password-toggle]").forEach((button) => {
   button.addEventListener("click", () => {
     const input = document.getElementById(button.getAttribute("aria-controls"));

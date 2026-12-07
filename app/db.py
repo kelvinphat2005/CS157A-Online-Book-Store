@@ -1,3 +1,4 @@
+#mysql connections and read-only database checks
 import click
 import mysql.connector
 from flask import current_app, g
@@ -6,7 +7,7 @@ TABLES = ("Authors", "Members", "Books", "Orders", "OrderLine", "Reviews", "Cart
 
 
 def get_db():
-    # Open a direct MySQL connection and reuse it for the current request.
+    #open a direct mysql connection and reuse it for the current request
     if "db" not in g:
         try:
             g.db = mysql.connector.connect(
@@ -19,13 +20,13 @@ def get_db():
             )
         except mysql.connector.Error as error:
             current_app.logger.error("MySQL connection failed (error %s)", error.errno)
-            # Routes and the CLI report the error without exposing credentials.
+            #routes and the cli report the error without exposing credentials
             raise
     return g.db
 
 
 def close_db(e=None):
-    # Flask calls this when the request ends.
+    #flask calls this when the request ends
     db = g.pop("db", None)
     if db is not None:
         try:
@@ -40,7 +41,7 @@ def table_status():
     status = []
     try:
         for table in TABLES:
-            # Table names are fixed above; column names come from MySQL metadata.
+            #table names are fixed above; column names come from mysql metadata
             cursor.execute(f"SHOW COLUMNS FROM `{table}`")
             columns = [row["Field"].replace("`", "``") for row in cursor.fetchall()]
             null_check = " OR ".join(f"(`{column}` IS NULL)" for column in columns)
@@ -53,6 +54,7 @@ def table_status():
     return status
 
 
+#translate mysql error codes into useful setup instructions
 def connection_error_message(error):
     if error.errno == 1045:
         return "MySQL rejected the login. Check MYSQL_USER and MYSQL_PASSWORD against your Workbench connection."
@@ -65,6 +67,7 @@ def connection_error_message(error):
     return "The database check failed. Check MYSQL_* settings and that create_schema.sql has been loaded."
 
 
+#register connection cleanup and the database check command
 def init_app(app):
     app.teardown_appcontext(close_db)
 

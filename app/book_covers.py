@@ -1,3 +1,4 @@
+#validate cover uploads and serve image bytes from mysql
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -26,16 +27,19 @@ class CoverUpload:
     data: bytes
 
 
+#locate uploads from the older file-based cover system
 def folder():
     return Path(current_app.config["BOOK_COVER_FOLDER"])
 
 
+#check the actual image content before resizing and storing a cover
 def prepare(file):
     if not file or not file.filename:
         return None
     extension = file.filename.rsplit(".", 1)[-1].lower()
     if extension not in {"jpg", "jpeg", "png", "webp"}:
         raise CoverError("Choose a JPG, PNG, or WebP image.")
+    #read one byte past the limit so oversized uploads are rejected
     data = file.stream.read(MAX_BYTES + 1)
     if not data or len(data) > MAX_BYTES:
         raise CoverError("Choose a nonempty image no larger than 5 MB.")
@@ -46,6 +50,7 @@ def prepare(file):
             if getattr(image, "n_frames", 1) != 1:
                 raise CoverError("Choose a still image rather than an animation.")
             image.verify()
+        #reopen verified image data before normalizing orientation and transparency
         with Image.open(BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as image:
             image = ImageOps.exif_transpose(image)
             image.thumbnail((1200, 1800), Image.Resampling.LANCZOS)
@@ -56,7 +61,7 @@ def prepare(file):
             else:
                 normalized = image.convert("RGB")
             output = BytesIO()
-            # Save a new JPEG without the original metadata.
+            #save a new jpeg without the original metadata
             normalized.save(output, format="JPEG", quality=88, optimize=True)
     except CoverError:
         raise
@@ -65,6 +70,7 @@ def prepare(file):
     return CoverUpload(uuid4().hex + ".jpg", output.getvalue())
 
 
+#reject missing oversized or corrupt jpeg data before export
 def validate_stored(data):
     if not data or len(data) > MAX_BYTES:
         raise CoverError("The stored cover is empty or exceeds the 5 MB limit.")
@@ -92,17 +98,20 @@ def legacy_image(filename):
     return data
 
 
+#build a cover url only when valid stored image data is available
 def cover_url(filename, has_cover=False):
     if has_cover and filename and NAME_PATTERN.fullmatch(filename):
         return url_for("book_cover", filename=filename)
     return None
 
 
+#register cover urls and the route that reads image bytes from mysql
 def init_app(app):
-    # This location is read only when importing covers from the older version.
+    #this location is read only when importing covers from the older version
     app.config["BOOK_COVER_FOLDER"] = app.config.get("BOOK_COVER_FOLDER") or str(Path(app.instance_path) / "book-covers")
     app.jinja_env.globals["book_cover_url"] = cover_url
 
+    #load one stored cover and attach caching and content-type headers
     @app.get("/book-covers/<filename>")
     def book_cover(filename):
         if not NAME_PATTERN.fullmatch(filename):

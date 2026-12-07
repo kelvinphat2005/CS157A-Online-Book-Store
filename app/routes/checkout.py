@@ -1,3 +1,4 @@
+#checkout form validation and order submission
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from mysql.connector import Error
 
@@ -8,12 +9,14 @@ from ..security import validate_csrf
 bp = Blueprint("checkout", __name__, url_prefix="/checkout")
 
 
+#reject checkout submissions without a valid csrf token
 @bp.before_request
 def protect_forms():
     if request.method == "POST":
         validate_csrf()
 
 
+#validate the form then save an order or show refreshed checkout totals
 @bp.route("/", methods=["GET", "POST"])
 @login_required
 def index():
@@ -40,6 +43,7 @@ def index():
         if not cart["items"] and request.method == "GET":
             flash("Add a book to your cart before checking out.", "error")
             return redirect(url_for("cart.index"))
+        #refresh signed checkout values when showing errors or recalculated totals
         checkout_token, quote_token = commerce.make_quote(session["member_id"], cart)
         pickup_totals = commerce.totals_for(cart, "pickup")
         delivery_totals = commerce.totals_for(cart, "delivery")

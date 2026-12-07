@@ -1,3 +1,4 @@
+#fixed address responses keep tests independent of the live tax service
 from decimal import Decimal
 
 

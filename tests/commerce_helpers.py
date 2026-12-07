@@ -1,3 +1,4 @@
+#shared checkout forms and temporary order records for tests
 import html
 import re
 import sqlite3
@@ -10,6 +11,7 @@ def post_form(client, path, **values):
     return client.post(path, data=values)
 
 
+#read fresh quote and csrf tokens before posting a checkout form
 def checkout_form(client, fulfillment_type="pickup", **values):
     response = client.get("/checkout/")
     assert response.status_code == 200, response.text
@@ -34,6 +36,7 @@ def execute(database, statement, params=()):
         connection.execute(statement, params)
 
 
+#create a receipt and matching stock change for order workflow tests
 def seed_order(database, member_id=1, status="pending", fulfillment_type="pickup", quantity=2):
     with sqlite3.connect(database) as connection:
         cursor = connection.execute(

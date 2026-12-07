@@ -1,3 +1,4 @@
+#check image validation storage and cover responses
 from io import BytesIO
 from pathlib import Path
 import sqlite3

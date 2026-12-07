@@ -1,3 +1,4 @@
+#review forms with account ownership checks
 from flask import Blueprint, abort, current_app, flash, redirect, request, session, url_for
 from mysql.connector import Error, IntegrityError
 
@@ -9,19 +10,21 @@ bp = Blueprint("reviews", __name__, url_prefix="/books/<int:book_id>/reviews")
 MAX_LENGTH = 2000
 
 
+#return to the review section after a form action
 def _back(book_id):
     return redirect(url_for("books.detail", book_id=book_id) + "#reviews-heading")
 
 
 @bp.before_request
 def require_member():
-    # Send readers back to the book page after login.
+    #send readers back to the book page after login
     book_id = request.view_args["book_id"]
     if "member_id" not in session:
         return redirect(url_for("auth.login", next=url_for("books.detail", book_id=book_id)))
     validate_csrf()
 
 
+#check that the requested book is still available before accepting a review
 def _book_is_active(cursor, book_id):
     cursor.execute("SELECT 1 AS found FROM Books WHERE book_id = %s AND is_active = TRUE", (book_id,))
     return cursor.fetchone() is not None
@@ -64,7 +67,7 @@ def create(book_id):
         )
         db.commit()
     except IntegrityError:
-        # The unique member/book key catches duplicate submissions.
+        #the unique member/book key catches duplicate submissions
         db.rollback()
         flash("You've already reviewed this book.", "error")
         return _back(book_id)
@@ -100,7 +103,7 @@ def edit(book_id):
         if cursor.fetchone() is None:
             flash("You haven't reviewed this book yet.", "error")
             return _back(book_id)
-        # Include member_id so customers can edit only their own reviews.
+        #include member_id so customers can edit only their own reviews
         cursor.execute(
             "UPDATE Reviews SET rating = %s, review_text = %s WHERE book_id = %s AND member_id = %s",
             (rating, text, book_id, session["member_id"]),
@@ -124,7 +127,7 @@ def delete(book_id):
     db = get_db()
     cursor = db.cursor(dictionary=True)
     try:
-        # Include member_id so customers can delete only their own reviews.
+        #include member_id so customers can delete only their own reviews
         cursor.execute(
             "DELETE FROM Reviews WHERE book_id = %s AND member_id = %s",
             (book_id, session["member_id"]),

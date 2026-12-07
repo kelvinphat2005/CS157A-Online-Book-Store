@@ -1,3 +1,4 @@
+/*manager inventory forms previews and validation states*/
 .staff-toolbar{display:flex;flex-wrap:wrap;gap:12px;margin:27px 0 40px}
 .staff-section-heading{display:flex;align-items:center;justify-content:space-between;gap:20px}
 .staff-section-heading h2{font-size:32px}
