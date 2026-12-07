@@ -1,3 +1,4 @@
+#customer order history and manager order actions
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 from mysql.connector import Error
 
@@ -8,12 +9,14 @@ from ..security import validate_csrf
 bp = Blueprint("orders", __name__, url_prefix="/orders")
 
 
+#check csrf tokens before cancellation or status changes
 @bp.before_request
 def protect_forms():
     if request.method == "POST":
         validate_csrf()
 
 
+#handle missing orders and database failures without exposing query details
 def _error(error):
     if isinstance(error, commerce.CommerceError):
         if error.status == 404:
@@ -23,6 +26,7 @@ def _error(error):
     return render_template("commerce/error.html", message="We couldn't load orders right now. Please try again shortly."), 503
 
 
+#show the signed-in member's order history
 @bp.route("/")
 @login_required
 def index():
@@ -32,6 +36,7 @@ def index():
         return _error(error)
 
 
+#load the authorized receipt and the actions allowed for its current status
 @bp.route("/<int:order_id>")
 @login_required
 def detail(order_id):
@@ -45,6 +50,7 @@ def detail(order_id):
         return _error(error)
 
 
+#cancel an owned pending order and restore its purchased stock once
 @bp.route("/<int:order_id>/cancel", methods=["POST"])
 @login_required
 def cancel(order_id):
@@ -56,6 +62,7 @@ def cancel(order_id):
     return redirect(url_for("orders.detail", order_id=order_id))
 
 
+#let managers view all orders with an optional allowed status filter
 @bp.route("/manage")
 @admin_required
 def manage():
@@ -69,6 +76,7 @@ def manage():
         return _error(error)
 
 
+#apply manager status changes through the shared transition rules
 @bp.route("/<int:order_id>/status", methods=["POST"])
 @admin_required
 def update_status(order_id):

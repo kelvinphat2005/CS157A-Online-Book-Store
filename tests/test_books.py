@@ -1,3 +1,4 @@
+#check catalog search sorting and visibility
 import re
 
 import pytest

@@ -1,3 +1,4 @@
+#export complete demo records and covers as sql inserts
 from decimal import Decimal
 import os
 from pathlib import Path
@@ -20,13 +21,14 @@ COLUMNS = {
 }
 
 
+#encode supported database values as safe mysql literals
 def sql_value(value):
     if value is None:
         return "NULL"
     if isinstance(value, (bytes, bytearray, memoryview)):
         return "X'" + bytes(value).hex() + "'"
     if isinstance(value, str):
-        # Hex preserves text exactly, including quotes, backslashes, and Unicode.
+        #hex preserves text exactly, including quotes, backslashes, and unicode
         return "CONVERT(X'" + value.encode("utf-8").hex() + "' USING utf8mb4)"
     if isinstance(value, (bool, int)):
         return str(int(value))
@@ -35,12 +37,13 @@ def sql_value(value):
     raise ValueError("The database contains a value that cannot be exported safely.")
 
 
+#read a consistent snapshot and check row counts nulls and cover data
 def collect_rows(minimum):
     connection = get_db()
     cursor = None
     tables = {}
     try:
-        # Read one consistent snapshot without taking inventory locks.
+        #read one consistent snapshot without taking inventory locks
         connection.start_transaction(isolation_level="REPEATABLE READ", consistent_snapshot=True, readonly=True)
         cursor = connection.cursor(dictionary=True)
         for table, columns in COLUMNS.items():
@@ -54,6 +57,7 @@ def collect_rows(minimum):
                                  "Use the submission data check before exporting.")
             if any(any(row[column] is None for column in columns) for row in rows):
                 raise ValueError(f"{table} contains NULL values. Resolve them before exporting.")
+            #a cover needs both its identifier and valid image bytes before it can be exported
             if table == "Books":
                 for book in rows:
                     name, data = book["cover_filename"], book["cover_data"]
@@ -75,6 +79,7 @@ def collect_rows(minimum):
             cursor.close()
 
 
+#write the export beside its destination and replace it only after success
 def export_data(destination, minimum=15):
     tables = collect_rows(minimum)
     destination = Path(destination).resolve()
@@ -95,11 +100,12 @@ def export_data(destination, minimum=15):
                 fields = ", ".join("`" + column + "`" for column in columns)
                 for row in tables[table]:
                     values = ", ".join(sql_value(row[column]) for column in columns)
-                    # One row per statement keeps image imports below packet limits.
+                    #one row per statement keeps image imports below packet limits
                     output.write(f"INSERT INTO `{table}` ({fields}) VALUES ({values});\n")
             output.write("\nCOMMIT;\nSET SESSION sql_mode = @bookstore_old_sql_mode;\n")
             output.flush()
             os.fsync(output.fileno())
+        #replace the previous seed only after the temporary export has been flushed
         os.replace(temporary, destination)
     finally:
         if temporary is not None:
@@ -107,6 +113,7 @@ def export_data(destination, minimum=15):
     return {table: len(rows) for table, rows in tables.items()}
 
 
+#register the command that exports demo records and stored images
 def init_app(app):
     @app.cli.command("export-data")
     @click.option("--output", type=click.Path(path_type=Path), default=Path("initialize_data.sql"), show_default=True)

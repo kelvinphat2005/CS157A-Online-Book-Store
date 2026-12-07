@@ -1,9 +1,10 @@
--- CS 157A - Online Book Store
--- Authors -> Books; Members -> Orders; Orders + Books -> OrderLine;
--- Members + Books -> Reviews.
+-- cs 157a - online book store
+-- authors -> books; members -> orders; orders + books -> orderline;
+-- members + books -> reviews
 
--- Fresh database setup: recreates the tables below.
--- Select the target database in Workbench before running this file.
+-- fresh database setup: recreates the tables below
+-- select the target database in workbench before running this file
+-- drop child tables before the parent tables they reference
 DROP TABLE IF EXISTS CartItems;
 DROP TABLE IF EXISTS Reviews;
 DROP TABLE IF EXISTS OrderLine;
@@ -12,7 +13,8 @@ DROP TABLE IF EXISTS Books;
 DROP TABLE IF EXISTS Members;
 DROP TABLE IF EXISTS Authors;
 
--- 1. Authors - Nishan
+-- 1. authors - nishan
+-- store author names used by catalog books
 CREATE TABLE Authors(
     author_id INT NOT NULL AUTO_INCREMENT,
     name VARCHAR(100) NOT NULL,
@@ -20,8 +22,9 @@ CREATE TABLE Authors(
     PRIMARY KEY(author_id)
 );
 
--- 2. Members - Kelvin
+-- 2. members - kelvin
 
+-- keep emails unique and limit accounts to customer or admin roles
 CREATE TABLE Members (
     member_id INT NOT NULL AUTO_INCREMENT,
     name VARCHAR(100) NOT NULL,
@@ -36,8 +39,9 @@ CREATE TABLE Members (
     CONSTRAINT chk_members_role CHECK (role IN ('customer', 'admin'))
 );
 
--- 3. Books - Kelvin
+-- 3. books - kelvin
 
+-- link books to authors and store cover bytes with nonnegative stock and prices
 CREATE TABLE Books (
     book_id INT NOT NULL AUTO_INCREMENT,
     title VARCHAR(255) NOT NULL,
@@ -59,8 +63,9 @@ CREATE TABLE Books (
     CONSTRAINT chk_books_price CHECK (price >= 0)
 );
 
--- 4. Orders - ANDY
+-- 4. orders - andy
 
+-- preserve receipt amounts and fulfillment details for each member purchase
 CREATE TABLE Orders (
     order_id INT NOT NULL AUTO_INCREMENT,
     member_id INT NOT NULL,
@@ -94,8 +99,9 @@ CREATE TABLE Orders (
     CONSTRAINT chk_orders_shipping_cost CHECK (shipping_cost >= 0)
 ) ENGINE = InnoDB;
 
--- 5. OrderLine - ANDY
+-- 5. orderline - andy
 
+-- save each purchased book once per order with its purchase-time price
 CREATE TABLE OrderLine (
     order_id INT NOT NULL,
     book_id INT NOT NULL,
@@ -119,8 +125,9 @@ CREATE TABLE OrderLine (
         CHECK (price >= 0)
 ) ENGINE = InnoDB;
 
--- 6. Reviews - Nishan
+-- 6. reviews - nishan
 
+-- allow one rated review per member and book
 CREATE TABLE Reviews (
     review_id INT NOT NULL AUTO_INCREMENT,
     book_id INT NOT NULL,
@@ -145,8 +152,9 @@ CREATE TABLE Reviews (
         CHECK (rating BETWEEN 1 AND 5)
 );
 
--- 7. CartItems - Andy
--- Adding a book to a cart does not reserve stock.
+-- 7. cartitems - andy
+-- adding a book to a cart does not reserve stock
+-- save current cart quantities without reserving inventory
 CREATE TABLE CartItems (
     member_id INT NOT NULL,
     book_id INT NOT NULL,

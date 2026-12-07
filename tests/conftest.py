@@ -1,3 +1,4 @@
+#isolated sqlite fixtures for route tests without a live mysql server
 import re
 import sqlite3
 from decimal import Decimal
@@ -21,6 +22,7 @@ class TestCursor:
         self.raw = connection.raw.cursor()
         self.closed = False
 
+    #adapt mysql placeholders for sqlite while recording the original query
     def execute(self, statement, params=()):
         self.connection.queries.append((statement, params))
         adapted = re.sub(r"\s+FOR UPDATE\b", "", statement, flags=re.I)
@@ -89,6 +91,7 @@ def password_hash():
     return generate_password_hash(PASSWORD)
 
 
+#create separate test records so route tests never modify the demo database
 @pytest.fixture
 def database(tmp_path, password_hash):
     path = tmp_path / "members.sqlite"
@@ -163,6 +166,7 @@ def database(tmp_path, password_hash):
     return path
 
 
+#replace the mysql connector and tax service with isolated test fixtures
 @pytest.fixture
 def app(database, monkeypatch, tmp_path):
     connections = []
@@ -191,6 +195,7 @@ def client(app):
     return app.test_client()
 
 
+#read a real form token rather than bypassing csrf protection in tests
 def token(client, path="/auth/login"):
     response = client.get(path)
     match = re.search(r'name="csrf_token" value="([^"]+)"', response.text)

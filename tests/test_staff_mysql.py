@@ -1,3 +1,4 @@
+#check manager writes constraints and locking against temporary mysql tables
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 import os

@@ -1,3 +1,4 @@
+#check registration login logout and restricted access
 import sqlite3
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import MagicMock
@@ -31,7 +32,7 @@ def test_registration_creates_customer_with_hash(client, database):
     assert (name, email, role) == ("Andy Reader", "new@example.test", "customer")
     assert password_hash != PASSWORD and check_password_hash(password_hash, PASSWORD)
     with client.session_transaction() as state:
-        assert "member_id" not in state  # Registration should leave the user signed out.
+        assert "member_id" not in state  #registration should leave the user signed out
     assert "Account created. Please sign in." in client.get(response.location).text
 
 
@@ -165,7 +166,7 @@ def test_logout_post_clears_access_and_invalidates_old_token(client):
     assert client.post("/auth/login", data={
         "email": "customer@example.test", "password": PASSWORD, "csrf_token": old_token,
     }).status_code == 302
-    # A form from the old session cannot sign out the new session.
+    #a form from the old session cannot sign out the new session
     assert client.post("/auth/logout", data={"csrf_token": old_token}).status_code == 400
     new_token = token(client, "/")
     assert old_token != new_token

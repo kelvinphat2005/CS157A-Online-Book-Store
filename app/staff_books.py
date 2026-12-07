@@ -1,3 +1,4 @@
+#manager book validation and inventory queries
 from contextlib import contextmanager
 from decimal import Decimal
 from hashlib import sha256
@@ -23,11 +24,13 @@ class BookError(Exception):
         self.message, self.status, self.field = message, status, field
 
 
+#set the initial values for the add-book form
 def blank_values():
     return dict(title="", author_id="", new_author="", publisher="", summary="",
                 stock="0", price="", is_active="1")
 
 
+#format stored book values for the edit form
 def values_for(book):
     values = {key: "" if book[key] is None else str(book[key]) for key in BOOK_FIELDS}
     values.update(price=format(Decimal(str(book["price"])), ".2f"),
@@ -46,7 +49,7 @@ def validate_values(form, quick=False):
     else:
         values["stock"] = str(int(stock))
 
-    # Require a plain price with no more than two decimal places.
+    #require a plain price with no more than two decimal places
     if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,2})?", values["price"]):
         errors["price"] = "Use a price from 0 to 99999999.99, with at most two decimal places."
     else:
@@ -76,6 +79,7 @@ def validate_values(form, quick=False):
     return values, errors
 
 
+#bind query values and close the read cursor after fetching rows
 def _fetch(sql, params=()):
     cursor = get_db().cursor(dictionary=True)
     try:
@@ -85,6 +89,7 @@ def _fetch(sql, params=()):
         cursor.close()
 
 
+#join all inventory records with author names including inactive books
 def inventory():
     return _fetch(f"""
         SELECT {JOINED_COLUMNS}, a.name AS author FROM Books b
@@ -92,10 +97,12 @@ def inventory():
     """)
 
 
+#load author choices in a stable alphabetical order
 def authors():
     return _fetch("SELECT author_id, name FROM Authors ORDER BY name, author_id")
 
 
+#read one inventory record or report a missing book
 def get_book(book_id):
     found = _fetch(f"SELECT {BOOK_COLUMNS} FROM Books WHERE book_id = %s", (book_id,))
     if not found:
@@ -103,6 +110,7 @@ def get_book(book_id):
     return found[0]
 
 
+#load a manager preview without hiding inactive listings
 def preview_book(book_id):
     found = _fetch(f"""SELECT {JOINED_COLUMNS}, a.name AS author FROM Books b
                       JOIN Authors a ON a.author_id = b.author_id WHERE b.book_id = %s""", (book_id,))
@@ -111,6 +119,7 @@ def preview_book(book_id):
     return found[0]
 
 
+#hash editable fields so stale forms cannot overwrite newer changes
 def _revision(book):
     state = {field: book[field] for field in BOOK_FIELDS}
     state["price"] = format(Decimal(str(book["price"])), ".2f")
@@ -118,15 +127,18 @@ def _revision(book):
     return sha256(json.dumps(state, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
+#keep staff form signatures separate from checkout signatures
 def _signer():
     return URLSafeTimedSerializer(current_app.secret_key, salt="staff-book-form-v1")
 
 
+#bind the book revision to the manager who opened the form
 def version_token(book):
     return _signer().dumps({"book_id": book["book_id"], "member_id": session["member_id"],
                             "revision": _revision(book)})
 
 
+#verify the signed book id manager id revision and form expiry
 def read_version(token, book_id):
     try:
         value = _signer().loads(token, max_age=7200)
@@ -158,7 +170,7 @@ def _transaction():
 
 
 def _locked_book(cursor, book_id, revision):
-    # Check the current row while holding the inventory lock.
+    #check the current row while holding the inventory lock
     cursor.execute(f"SELECT {BOOK_COLUMNS} FROM Books WHERE book_id = %s FOR UPDATE", (book_id,))
     book = cursor.fetchone()
     if not book:
@@ -171,6 +183,7 @@ def _locked_book(cursor, book_id, revision):
     return book
 
 
+#reuse an existing author or insert a validated new author in this transaction
 def _author_id(cursor, values):
     if values["author_id"] == "new":
         cursor.execute("SELECT author_id FROM Authors WHERE LOWER(name) = LOWER(%s) ORDER BY author_id LIMIT 1",
@@ -208,6 +221,7 @@ def update_book(book_id, values, revision, quick=False, cover=None, remove_cover
                            (int(values["stock"]), Decimal(values["price"]), book_id))
             return
         author_id = _author_id(cursor, values)
+        #only the fixed editable column list becomes part of the update statement
         changes = "title = %s, author_id = %s, publisher = %s, summary = %s, stock = %s, price = %s, is_active = %s"
         params = [values["title"], author_id, values["publisher"], values["summary"],
                   int(values["stock"]), Decimal(values["price"]), int(values["is_active"])]

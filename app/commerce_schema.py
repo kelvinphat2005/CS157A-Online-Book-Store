@@ -1,3 +1,4 @@
+#upgrade older bookstore tables without resetting their records
 import click
 from flask import current_app
 from mysql.connector import Error
@@ -25,6 +26,7 @@ def upgrade_commerce():
     connection = get_db()
     cursor = connection.cursor(dictionary=True)
     try:
+        #inspect existing columns and indexes before adding anything missing
         cursor.execute("SHOW COLUMNS FROM Orders")
         columns = {row["Field"] for row in cursor.fetchall()}
         additions = {
@@ -37,7 +39,7 @@ def upgrade_commerce():
         }
         for column, definition in additions.items():
             if column not in columns:
-                # Column names and definitions come from the dictionary above.
+                #column names and definitions come from the dictionary above
                 cursor.execute(f"ALTER TABLE Orders ADD COLUMN {column} {definition}")
         cursor.execute("SHOW INDEX FROM Orders WHERE Key_name = 'ix_orders_checkout'")
         if not cursor.fetchall():
@@ -63,7 +65,7 @@ def upgrade_commerce():
             cursor.execute("ALTER TABLE Books ADD COLUMN cover_filename VARCHAR(64) NOT NULL DEFAULT ''")
         if "cover_data" not in book_columns:
             cursor.execute("ALTER TABLE Books ADD COLUMN cover_data MEDIUMBLOB NOT NULL DEFAULT (X'')")
-        # Import older uploads once. Existing files remain available as backups.
+        #import older uploads once. existing files remain available as backups
         cursor.execute("SELECT book_id, cover_filename FROM Books WHERE cover_filename <> '' AND LENGTH(cover_data) = 0 ORDER BY book_id FOR UPDATE")
         imported, missing = 0, []
         for book in cursor.fetchall():
@@ -82,6 +84,7 @@ def upgrade_commerce():
         cursor.close()
 
 
+#register both names for the non-destructive store upgrade command
 def init_app(app):
     @app.cli.command("upgrade-commerce")
     def upgrade_command():

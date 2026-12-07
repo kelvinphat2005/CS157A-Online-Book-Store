@@ -1,3 +1,4 @@
+#check setup messages row counts and missing database values
 from types import SimpleNamespace
 
 from flask import g

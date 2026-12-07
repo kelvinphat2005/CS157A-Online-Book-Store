@@ -1,3 +1,4 @@
+#public catalog search and book detail pages
 from flask import Blueprint, abort, current_app, render_template, request, session
 from mysql.connector import Error
 
@@ -5,7 +6,7 @@ from ..db import get_db
 
 bp = Blueprint("books", __name__, url_prefix="/books")
 
-# Only allow these sort expressions in ORDER BY.
+#only allow these sort expressions in order by
 SORTS = {
     "title": ("Title (A-Z)", "b.title ASC"),
     "price_low": ("Price: low to high", "b.price ASC, b.title ASC"),
@@ -22,6 +23,7 @@ def _like_pattern(text):
     return "%" + escaped + "%"
 
 
+#execute a parameterized read and always close its cursor
 def _fetch_all(sql, params=()):
     cursor = get_db().cursor(dictionary=True)
     try:
@@ -47,9 +49,10 @@ def index():
         LEFT JOIN Reviews r ON r.book_id = b.book_id
         WHERE b.is_active = TRUE
     """
+    #bind search values separately and choose ordering from the fixed sort allowlist
     params = []
     if q:
-        # Use ! to escape LIKE wildcards.
+        #use ! to escape like wildcards
         sql += " AND (b.title LIKE %s ESCAPE '!' OR a.name LIKE %s ESCAPE '!')"
         pattern = _like_pattern(q)
         params += [pattern, pattern]
@@ -69,6 +72,7 @@ def index():
     )
 
 
+#load one active book with its author rating and public reviews
 @bp.route("/<int:book_id>")
 def detail(book_id):
     try:
@@ -96,7 +100,7 @@ def detail(book_id):
             """,
             (book_id,),
         )
-        # Put the member's existing review in the form.
+        #put the member's existing review in the form
         my_review = next(
             (r for r in reviews if r["member_id"] == session.get("member_id")), None
         )

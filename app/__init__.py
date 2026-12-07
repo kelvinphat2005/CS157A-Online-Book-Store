@@ -1,6 +1,8 @@
+#application setup and shared error pages
 from flask import Flask, render_template
 from mysql.connector import Error as DatabaseError
 
+#load settings and register the database helpers and route blueprints
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_object("config")
@@ -28,6 +30,7 @@ def create_app(test_config=None):
     def index():
         return render_template("index.html")
 
+    #return friendly pages for invalid requests and unavailable resources
     @app.errorhandler(400)
     def bad_request(error):
         return render_template("errors/400.html", message=error.description), 400
@@ -46,13 +49,13 @@ def create_app(test_config=None):
 
     @app.errorhandler(DatabaseError)
     def database_unavailable(error):
-        # Catch database failures outside a route's own query/error handling.
+        #catch database failures outside a route's own query/error handling
         app.logger.error("Database operation failed (error %s)", error.errno)
         return render_template("errors/503.html"), 503
 
     @app.after_request
     def avoid_cached_account_pages(response):
-        # Refresh account pages after sign-out.
+        #refresh account pages after sign-out
         if response.mimetype == "text/html":
             response.headers["Cache-Control"] = "no-store"
         return response

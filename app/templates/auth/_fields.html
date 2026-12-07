@@ -1,3 +1,4 @@
+{#shared account inputs keep labels validation errors and password controls consistent#}
 {% macro field(name, label, type='text', value='', hint='', minlength=None, maxlength=None, autocomplete='off') %}
 <div class="form-field{% if errors.get(name) %} has-error{% endif %}">
   <label for="{{ name }}">{{ label }}</label>

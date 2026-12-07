@@ -1,3 +1,4 @@
+#cart rules checkout transactions and order management
 from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from hashlib import sha256
@@ -22,6 +23,7 @@ class CommerceError(Exception):
         self.message, self.status, self.field = message, status, field
 
 
+#round valid nonnegative amounts with decimal arithmetic
 def money(value):
     try:
         amount = Decimal(str(value))
@@ -32,6 +34,7 @@ def money(value):
         raise CommerceError("A price is unavailable. Please try again shortly.", 503)
 
 
+#accept whole cart quantities within the configured limit
 def quantity(value):
     text = str(value)
     maximum = current_app.config.get("MAX_CART_QUANTITY", 99)
@@ -40,6 +43,7 @@ def quantity(value):
     return int(text)
 
 
+#validate the configured tax rate delivery fee and pickup address
 def pricing_settings():
     try:
         rate = Decimal(str(current_app.config.get("CHECKOUT_TAX_RATE", "0.10")))
@@ -53,6 +57,7 @@ def pricing_settings():
     return rate, fee, address
 
 
+#read the free delivery threshold and delivery tax setting
 def delivery_policy():
     threshold = money(current_app.config.get("FREE_DELIVERY_OVER", "30.00"))
     taxable = current_app.config.get("DELIVERY_TAXABLE", True)
@@ -61,10 +66,12 @@ def delivery_policy():
     return threshold, taxable
 
 
+#calculate delivery and tax while keeping the stored amounts in decimals
 def totals_for(cart, fulfillment_type="pickup"):
     rate, fee, _ = pricing_settings()
     threshold, taxable_delivery = delivery_policy()
     subtotal = cart["subtotal"]
+    #the threshold is strict so exactly thirty dollars still has a delivery fee
     free_delivery = subtotal > threshold
     shipping = fee if fulfillment_type == "delivery" and not free_delivery else Decimal("0.00")
     taxable_base = subtotal + (shipping if taxable_delivery else Decimal("0.00"))
@@ -95,12 +102,13 @@ def transaction():
 
 
 def lock_member(cursor, member_id):
-    # Use the same member lock for cart changes and checkout.
+    #use the same member lock for cart changes and checkout
     cursor.execute("SELECT member_id FROM Members WHERE member_id = %s FOR UPDATE", (member_id,))
     if cursor.fetchone() is None:
         raise CommerceError("Your member account is unavailable. Please sign in again.", 403)
 
 
+#calculate line totals and flag items that cannot be checked out
 def _cart_result(rows):
     items, subtotal, total_quantity = [], Decimal("0.00"), 0
     for row in rows:
@@ -128,6 +136,7 @@ def _cart_result(rows):
             "can_checkout": bool(items) and all(i["available"] for i in items) and subtotal <= MAX_MONEY}
 
 
+#join saved cart items with current book data and optionally lock them
 def _cart_rows(cursor, member_id, lock=False):
     if not lock:
         cursor.execute("""
@@ -139,7 +148,7 @@ def _cart_rows(cursor, member_id, lock=False):
         return cursor.fetchall()
     cursor.execute("SELECT book_id, quantity FROM CartItems WHERE member_id = %s ORDER BY book_id FOR UPDATE", (member_id,))
     entries, rows = cursor.fetchall(), []
-    # Lock books in ID order to avoid conflicting checkout locks.
+    #lock books in id order to avoid conflicting checkout locks
     for entry in entries:
         cursor.execute("""
             SELECT book_id, title, price, stock, is_active, author_id
@@ -156,6 +165,7 @@ def _cart_rows(cursor, member_id, lock=False):
     return rows
 
 
+#read the signed-in member's cart and close its query cursor
 def get_cart(member_id):
     cursor = get_db().cursor(dictionary=True)
     try:
@@ -198,10 +208,12 @@ def remove_cart(member_id, book_id=None):
             cursor.execute("DELETE FROM CartItems WHERE member_id = %s AND book_id = %s", (member_id, book_id))
 
 
+#use a separate signing salt for checkout quotes
 def _serializer():
     return URLSafeTimedSerializer(current_app.secret_key, salt="bookstore-checkout-v1")
 
 
+#detect changes to cart items prices or checkout settings
 def _fingerprint(cart):
     rate, fee, pickup = pricing_settings()
     threshold, taxable_delivery = delivery_policy()
@@ -211,15 +223,17 @@ def _fingerprint(cart):
     return sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
+#sign the current cart and bind it to a member and retry token
 def make_quote(member_id, cart, checkout_token=None):
     checkout_token = checkout_token or token_hex(32)
     signed = _serializer().dumps({"member_id": member_id, "cart": _fingerprint(cart), "token": checkout_token})
     return checkout_token, signed
 
 
+#validate pickup or delivery fields before creating an order
 def checkout_values(form, default_type="pickup", validate_address=True):
     kind = form.get("fulfillment_type", default_type)
-    # Flatten line breaks from the address textarea.
+    #flatten line breaks from the address textarea
     address = re.sub(r"[\r\n]+", " ", form.get("fulfillment_address", "")).strip()
     city = " ".join(form.get("delivery_city", "" if validate_address else "San Jose").split())
     state = form.get("delivery_state", "" if validate_address else "CA").strip().upper()
@@ -240,6 +254,7 @@ def checkout_values(form, default_type="pickup", validate_address=True):
             "delivery_city": city, "delivery_state": state, "delivery_zip": zipcode}, errors
 
 
+#verify that the checkout quote is current and belongs to this member
 def _read_quote(member_id, checkout_token, quote_token):
     try:
         quote = _serializer().loads(quote_token or "", max_age=3600)
@@ -255,8 +270,8 @@ def create_order(member_id, values, checkout_token, quote_token):
     if not re.fullmatch(r"[0-9a-f]{64}", checkout_token or ""):
         raise CommerceError("Reload checkout before placing your order.")
     if values["fulfillment_type"] == "delivery":
-        # Return completed orders before calling CDTFA.
-        # Verify the address before locking inventory, then recheck the token.
+        #return completed orders before calling cdtfa
+        #verify the address before locking inventory, then recheck the token
         with transaction() as (_, cursor):
             cursor.execute("SELECT order_id FROM Orders WHERE member_id = %s AND checkout_token = %s LIMIT 1", (member_id, checkout_token))
             existing = cursor.fetchone()
@@ -273,6 +288,7 @@ def create_order(member_id, values, checkout_token, quote_token):
         existing = cursor.fetchone()
         if existing:
             return existing["order_id"]
+        #re-read cart prices and stock while holding the member and inventory locks
         cart = _cart_result(_cart_rows(cursor, member_id, lock=True))
         if not cart["items"]:
             raise CommerceError("Your cart is empty. Add a book before checking out.", 409)
@@ -286,6 +302,7 @@ def create_order(member_id, values, checkout_token, quote_token):
             raise CommerceError("This order exceeds the checkout limit. Choose pickup or remove some books and try again.", 409)
         address = pricing_settings()[2] if values["fulfillment_type"] == "pickup" else (
             f"{values['fulfillment_address']}, San Jose, CA {values['delivery_zip']}")
+        #insert a receipt snapshot so later price or tax changes do not alter past orders
         cursor.execute("""
             INSERT INTO Orders(member_id, fulfillment_type, fulfillment_address, total_cost,
                                status, tax_amount, shipping_cost, checkout_token,
@@ -296,6 +313,7 @@ def create_order(member_id, values, checkout_token, quote_token):
               totals["tax_rate"], "San Jose, CA", totals["taxable_delivery"]))
         order_id = cursor.lastrowid
         for item in cart["items"]:
+            #guard the stock update and roll back the order if the available quantity changed
             cursor.execute("""
                 UPDATE Books SET stock = stock - %s
                 WHERE book_id = %s AND stock >= %s AND is_active = TRUE
@@ -304,6 +322,7 @@ def create_order(member_id, values, checkout_token, quote_token):
                 raise CommerceError("Stock changed while placing the order. Please review your cart.", 409)
             cursor.execute("INSERT INTO OrderLine(order_id, book_id, quantity, price) VALUES (%s, %s, %s, %s)",
                            (order_id, item["book_id"], item["quantity"], item["price"]))
+        #clear the saved cart in the same transaction as the receipt and stock changes
         cursor.execute("DELETE FROM CartItems WHERE member_id = %s", (member_id,))
         return order_id
 
@@ -329,6 +348,7 @@ def list_orders(member_id=None, status_filter=None):
         cursor.close()
 
 
+#restrict receipt queries to their owner unless the viewer is a manager
 def order_detail(order_id, member_id, admin=False):
     cursor = get_db().cursor(dictionary=True)
     try:
@@ -357,6 +377,7 @@ def order_detail(order_id, member_id, admin=False):
         cursor.close()
 
 
+#allow only the next fulfillment steps or a valid cancellation
 def status_choices(order):
     if order["status"] == "pending":
         return ["processing", "cancelled"]
@@ -380,6 +401,7 @@ def change_order_status(order_id, member_id, new_status, admin=False):
         order = cursor.fetchone()
         if not order:
             raise CommerceError("Order not found.", 404)
+        #repeat status requests do not restore cancelled stock a second time
         if new_status == order["status"]:
             return
         if not admin and (new_status != "cancelled" or order["status"] != "pending"):

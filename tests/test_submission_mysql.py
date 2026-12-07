@@ -1,3 +1,4 @@
+#check fresh schema imports and seed records against temporary mysql tables
 from decimal import Decimal, ROUND_HALF_UP
 import os
 from pathlib import Path
